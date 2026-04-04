@@ -29,8 +29,8 @@
       --font-sans: 'Inter', 'Helvetica Neue', Arial, sans-serif;
 
       --nav-h:   48px;
-      --col-l:   300px;
-      --col-r:   320px;
+      --col-l:   320px;
+      --col-r:   280px;
     }
 
     html, body {
@@ -52,7 +52,7 @@
       color: var(--dim);
       font-family: var(--font-mono);
     }
-    .label--bright { color: #9a9a9a; }
+    .label--bright { color: rgba(255, 255, 255, 0.58); }
     .label--accent { color: var(--white); }
 
     .value { font-size: 13px; color: var(--bright); font-family: var(--font-mono); }
@@ -81,7 +81,7 @@
     .nav__tab {
       display: flex; align-items: center; padding: 0 22px;
       border-right: 1px solid var(--border);
-      font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+      font-size: 13px; letter-spacing: 0.11em; text-transform: uppercase;
       color: var(--dim); cursor: pointer;
       transition: color 0.15s, background 0.15s; user-select: none; white-space: nowrap;
     }
@@ -92,29 +92,90 @@
       display: flex; align-items: center; padding: 0 20px; gap: 8px;
       border-left: 1px solid var(--border); margin-left: auto;
     }
-    .status-dot {
-      width: 5px; height: 5px; border-radius: 50%; background: var(--muted);
-      transition: background 0.3s; flex-shrink: 0;
+    /* Green (or state-colored) motion signal beside status text */
+    .status-signal {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 3px;
+      height: 14px;
+      flex-shrink: 0;
+      padding: 0 2px;
     }
-    .status-dot.running { background: var(--white); animation: pulse 1.4s ease infinite; }
-    .status-dot.error   { background: var(--red); }
-    .status-dot.done    { background: var(--green); }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .status-signal__bar {
+      width: 3px;
+      border-radius: 1px;
+      background: var(--green);
+      transform-origin: bottom center;
+      animation: statusSignalWave 1.15s ease-in-out infinite;
+      box-shadow: 0 0 8px rgba(57, 255, 20, 0.35);
+    }
+    .status-signal__bar:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .status-signal__bar:nth-child(2) { height: 11px; animation-delay: 0.12s; }
+    .status-signal__bar:nth-child(3) { height: 7px; animation-delay: 0.24s; }
+    @keyframes statusSignalWave {
+      0%, 100% {
+        opacity: 0.45;
+        transform: scaleY(0.5);
+        filter: brightness(0.85);
+        box-shadow: 0 0 4px rgba(57, 255, 20, 0.25);
+      }
+      50% {
+        opacity: 1;
+        transform: scaleY(1);
+        filter: brightness(1.25);
+        box-shadow: 0 0 12px rgba(57, 255, 20, 0.75);
+      }
+    }
+    .status-signal--running .status-signal__bar {
+      animation-duration: 0.55s;
+      animation-timing-function: linear;
+    }
+    .status-signal--done .status-signal__bar {
+      animation-duration: 1.8s;
+      animation-timing-function: ease-in-out;
+    }
+    .status-signal--error .status-signal__bar {
+      background: var(--red);
+      animation-name: statusSignalWaveError;
+      animation-duration: 0.45s;
+      box-shadow: 0 0 8px rgba(255, 51, 51, 0.45);
+    }
+    @keyframes statusSignalWaveError {
+      0%, 100% { opacity: 0.5; transform: scaleY(0.55); }
+      50% { opacity: 1; transform: scaleY(1); }
+    }
 
     .status-text { font-size: 12px; letter-spacing: 0.1em; color: var(--ghost); font-family: var(--font-mono); }
     .status-text.error  { color: var(--red); }
     .status-text.done   { color: var(--green); }
-    .status-cursor {
-      display: inline-block; width: 5px; height: 9px; background: var(--ghost);
-      vertical-align: middle; margin-left: 2px;
-      animation: blink 1.1s step-end infinite; opacity: 0;
-    }
-    .status-cursor.visible { opacity: 1; }
 
-    .nav__version {
-      display: flex; align-items: center; padding: 0 18px;
-      border-left: 1px solid var(--border); font-size: 10px; color: var(--muted); letter-spacing: 0.08em;
+    .nav__actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 12px 0 10px;
+      border-left: 1px solid var(--border);
     }
+    .nav-icon-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      border-radius: 4px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .nav-icon-btn:hover {
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .nav-icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
 
     /* LAYOUT */
     #app {
@@ -143,7 +204,12 @@
     #panel-left .scroll { display: flex; flex-direction: column; }
     #panel-right .scroll { display: flex; flex-direction: column; }
 
-    .section-idx { font-size: 9px; color: var(--muted); letter-spacing: 0.06em; font-family: var(--font-mono); }
+    .section-idx {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.42);
+      letter-spacing: 0.08em;
+      font-family: var(--font-mono);
+    }
 
     /* BUTTONS */
     .btn {
@@ -173,18 +239,89 @@
     .log-line .msg.warn { color: var(--warn); }
     .log-line .msg.ok   { color: #666; }
     .log-line .msg.err  { color: var(--red); }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
 
     /* CENTER PANEL */
     #panel-center { display: flex; flex-direction: column; position: relative; }
 
     .sim-toolbar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 18px; height: 44px;
+      display: flex; align-items: center; justify-content: flex-start;
+      padding: 0 10px 0 14px;
+      min-height: 44px;
       border-bottom: 1px solid var(--border); flex-shrink: 0;
+      gap: 8px; min-width: 0;
+      flex-wrap: nowrap;
     }
-    .sim-toolbar__left, .sim-toolbar__right { display: flex; align-items: center; gap: 20px; }
-    .toolbar-item { display: flex; align-items: center; gap: 8px; }
+    /* Goal row uses natural width — no horizontal scroll fold; toolbar grows vertically if needed */
+    .sim-toolbar__goal-row {
+      flex: 1 1 0%;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: visible;
+    }
+    .sim-toolbar__goal-label {
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.82);
+      font-family: var(--font-mono);
+    }
+    .sim-toolbar__goal-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.68);
+      letter-spacing: -0.01em;
+      line-height: 1.4;
+      font-family: var(--font-mono);
+      white-space: normal;
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
+    }
+    .sim-toolbar__right {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      flex: 0 0 auto;
+      flex-shrink: 0;
+      margin-left: auto;
+      padding-left: 4px;
+    }
+    .toolbar-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toolbar-item--metric {
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 0;
+      flex-shrink: 0;
+      padding: 0 4px;
+      border-left: 1px solid #1a1a1a;
+    }
+    .toolbar-item--metric:first-of-type { border-left: none; padding-left: 0; }
+    .label--toolbar-metric {
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.48);
+      line-height: 1;
+    }
+    .value--toolbar-metric {
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.9);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      line-height: 1.2;
+      margin-top: 3px;
+    }
 
     #sim-canvas-wrap {
       flex: 1; position: relative; overflow: hidden; background: #080808;
@@ -205,6 +342,16 @@
       position: absolute; font-size: 10px; letter-spacing: 0.1em;
       text-transform: uppercase; color: #484848; font-family: var(--font-mono); z-index: 2;
     }
+    /* Full goal text on canvas overlay (not uppercased; wrap instead of clipping) */
+    #env-tag-display {
+      text-transform: none;
+      letter-spacing: 0.04em;
+      max-width: min(520px, 82%);
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.45;
+      font-size: 9px;
+    }
     .corner-tag--tl { top: 14px; left: 16px; }
     .corner-tag--tr { top: 14px; right: 16px; }
     .corner-tag--bl { bottom: 14px; left: 16px; }
@@ -223,45 +370,108 @@
     .timeline-fill  { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); transition: width 0.3s linear; }
     .timeline-head  { position: absolute; top: 50%; width: 8px; height: 8px; background: var(--white); transform: translate(-50%,-50%); transition: left 0.3s linear; }
 
-    /* COMMAND INPUT */
-    .cmd-section { border-bottom: 1px solid var(--border); padding: 18px 16px 16px; }
-    .cmd-header  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    /* COMMAND INPUT — primary chat area */
+    .cmd-section { border-bottom: 1px solid var(--border); padding: 18px 14px 14px; }
+    .cmd-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 11px;
+    }
+    .cmd-header .label--bright {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .cmd-header .section-idx { color: rgba(255, 255, 255, 0.48); }
 
     .cmd-wrap {
-      position: relative; border: 1px solid #252525; border-radius: 6px;
-      background: #111314; transition: border-color 0.25s; overflow: hidden;
+      position: relative;
+      border: 1px solid #3a3a3a;
+      border-radius: 8px;
+      background: #141518;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
     }
-    .cmd-wrap:focus-within { border-color: #3a3a3a; background: #121415; }
+    .cmd-wrap:focus-within {
+      border-color: #555;
+      background: #16181c;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
 
     .cmd-textarea {
-      width: 100%; min-height: 96px; max-height: 160px;
-      background: transparent; border: none; outline: none; resize: none;
-      font-family: var(--font-mono); font-size: 13px; color: var(--text);
-      line-height: 1.7; padding: 14px 14px 8px; caret-color: #888;
-      display: block; overflow-y: auto; scrollbar-width: none;
+      width: 100%;
+      min-height: 110px;
+      max-height: 220px;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.94);
+      line-height: 1.6;
+      padding: 14px 14px 10px;
+      caret-color: #aaa;
+      display: block;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-mid) transparent;
     }
-    .cmd-textarea::-webkit-scrollbar { display: none; }
-    .cmd-textarea::placeholder { color: #3e3e3e; font-style: normal; letter-spacing: 0.01em; }
-    .cmd-textarea:disabled { opacity: 0.4; cursor: not-allowed; }
+    .cmd-textarea::-webkit-scrollbar { width: 4px; }
+    .cmd-textarea::-webkit-scrollbar-thumb { background: var(--border-mid); border-radius: 2px; }
+    .cmd-textarea::placeholder {
+      color: rgba(255, 255, 255, 0.38);
+      font-style: normal;
+      letter-spacing: 0.02em;
+    }
+    .cmd-textarea:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .cmd-bar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 7px 12px 9px; border-top: 1px solid #1e1e1e;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px 10px;
+      border-top: 1px solid #2c2c2c;
     }
     .cmd-bar-left { display: flex; align-items: center; gap: 12px; }
-    .cmd-mode-tag { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #505050; display: flex; align-items: center; gap: 6px; }
-    .cmd-mode-tag .mode-dot { width: 5px; height: 5px; border-radius: 50%; background: #484848; }
-    .cmd-hotkey { font-size: 9px; color: #404040; letter-spacing: 0.08em; }
+    .cmd-mode-tag {
+      font-size: 10px;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.48);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .cmd-mode-tag .mode-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.35);
+    }
+    .cmd-hotkey {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.42);
+      letter-spacing: 0.08em;
+    }
 
     .cmd-send {
-      width: 22px; height: 22px; border: 1px solid #2e2e2e; border-radius: 4px;
-      background: transparent; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      transition: border-color 0.15s, background 0.15s; flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border: 1px solid #454545;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, background 0.15s;
+      flex-shrink: 0;
     }
-    .cmd-send:hover { border-color: #4a4a4a; background: #1c1c1c; }
-    .cmd-send svg { width: 9px; height: 9px; fill: #555; }
-    .cmd-send:hover svg { fill: #aaa; }
+    .cmd-send:hover { border-color: #606060; background: #222426; }
+    .cmd-send svg { width: 10px; height: 10px; fill: #9a9a9a; }
+    .cmd-send:hover svg { fill: #ccc; }
 
     .cmd-suggestions { margin-top: 12px; display: flex; flex-direction: column; }
     .cmd-suggestion {
@@ -271,24 +481,57 @@
     }
     .cmd-suggestion:last-child { border-bottom: none; }
     .cmd-suggestion:hover { background: #161616; }
-    .cmd-suggestion:hover .sug-text { color: #9a9a9a; }
-    .sug-arrow { font-size: 9px; color: #2e2e2e; flex-shrink: 0; transition: color 0.1s; }
-    .cmd-suggestion:hover .sug-arrow { color: #555; }
-    .sug-text { font-size: 11px; color: #545454; font-family: var(--font-mono); line-height: 1.55; transition: color 0.1s; }
-    .sug-text em { font-style: normal; color: #6e6e6e; }
-    .cmd-suggestions-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #2e2e2e; margin-bottom: 8px; font-family: var(--font-mono); }
+    .cmd-suggestion:hover .sug-text { color: rgba(255, 255, 255, 0.72); }
+    .sug-arrow { font-size: 10px; color: rgba(255, 255, 255, 0.35); flex-shrink: 0; transition: color 0.1s; }
+    .cmd-suggestion:hover .sug-arrow { color: rgba(255, 255, 255, 0.55); }
+    .sug-text { font-size: 12px; color: rgba(255, 255, 255, 0.52); font-family: var(--font-mono); line-height: 1.55; transition: color 0.1s; }
+    .sug-text em { font-style: normal; color: rgba(255, 255, 255, 0.45); }
+    .cmd-suggestions-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.76);
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+    }
 
     /* GOAL SPEC / CURRICULUM */
     #curriculum-section { padding: 18px 16px 14px; border-bottom: 1px solid var(--border); }
-    .curriculum-empty { font-size: 11px; color: var(--muted); padding: 8px 0; letter-spacing: 0.05em; }
+    #curriculum-section .panel__header .label--bright {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    #curriculum-section .panel__header .section-idx {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    #panel-left .log-header .label--bright {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    .curriculum-empty { font-size: 11px; color: rgba(255, 255, 255, 0.4); padding: 8px 0; letter-spacing: 0.05em; }
 
     .goal-item {
       display: flex; align-items: flex-start; gap: 10px;
-      padding: 6px 0; font-size: 11px; color: var(--ghost); line-height: 1.5;
+      padding: 6px 0; font-size: 12px; color: rgba(255, 255, 255, 0.62); line-height: 1.5;
     }
-    .goal-item__icon { flex-shrink: 0; font-size: 9px; margin-top: 2px; color: var(--dim); }
-    .goal-item--objective { color: var(--white); font-size: 12px; }
-    .goal-section-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 10px; margin-bottom: 4px; }
+    .goal-item__icon { flex-shrink: 0; font-size: 10px; margin-top: 2px; color: rgba(255, 255, 255, 0.4); }
+    .goal-item--objective { color: rgba(255, 255, 255, 0.95); font-size: 13px; }
+    .goal-section-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.74);
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
 
     /* CRITIC FEED */
     #critic-feed-section { padding: 18px 18px 0; border-bottom: 1px solid var(--border); }
@@ -300,15 +543,21 @@
     #critic-feed-scroll::-webkit-scrollbar { width: 2px; }
     #critic-feed-scroll::-webkit-scrollbar-thumb { background: var(--border); }
 
-    .critic-empty { font-size: 11px; color: var(--muted); padding: 8px 0; letter-spacing: 0.05em; }
+    .critic-empty {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.48);
+      padding: 8px 0;
+      letter-spacing: 0.04em;
+      font-family: var(--font-mono);
+    }
 
     .critic-card { border-bottom: 1px solid var(--border); padding: 10px 0; }
     .critic-card:last-child { border-bottom: none; }
 
     .critic-card__head { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
-    .critic-ts { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; font-family: var(--font-mono); flex-shrink: 0; }
+    .critic-ts { font-size: 11px; color: rgba(255, 255, 255, 0.45); letter-spacing: 0.06em; font-family: var(--font-mono); flex-shrink: 0; }
     .critic-badge {
-      font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+      font-size: 10px; letter-spacing: 0.11em; text-transform: uppercase;
       font-family: var(--font-mono); flex-shrink: 0;
     }
     .critic-badge--converging  { color: var(--green); }
@@ -316,43 +565,92 @@
     .critic-badge--stuck       { color: var(--amber); }
 
     .critic-reasoning {
-      font-size: 11px; color: #666; line-height: 1.6;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.62);
+      line-height: 1.6;
       display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3;
       -webkit-box-orient: vertical; overflow: hidden; font-family: var(--font-mono);
     }
-    .critic-suggestion { font-size: 10px; color: var(--dim); margin-top: 4px; line-height: 1.5; }
+    .critic-suggestion { font-size: 11px; color: rgba(255, 255, 255, 0.42); margin-top: 4px; line-height: 1.5; }
 
     /* RIGHT PANEL */
     .metric-block { padding: 18px 18px; border-bottom: 1px solid var(--border); }
     .metric-grid  { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-    .metric-cell  { display: flex; flex-direction: column; gap: 5px; }
+    .metric-cell  { display: flex; flex-direction: column; gap: 6px; }
 
     .sparkline-wrap { margin-top: 12px; position: relative; height: 56px; }
     canvas.sparkline { width: 100%; height: 100%; display: block; }
-    .sparkline-labels { display: flex; justify-content: space-between; margin-top: 5px; }
+    .sparkline-labels { display: flex; justify-content: space-between; margin-top: 8px; gap: 6px; }
+
+    /* E01–E07: small labels / captions — larger & higher contrast */
+    #panel-right .metric-cell > .label {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.58);
+    }
+    #panel-right .sparkline-labels .label {
+      font-size: 11px;
+      letter-spacing: 0.09em;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    #panel-right .panel__header .section-idx { color: rgba(255, 255, 255, 0.5); }
+    #panel-right .panel__header .label--bright {
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 11px;
+    }
+    /* E01 only — match left “Start Training” (.cmd-header .label--bright) */
+    #panel-right .panel__header .label--bright.label--like-cmd-header {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .metric-placeholder {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.48);
+      padding: 6px 0 4px;
+      letter-spacing: 0.04em;
+      font-family: var(--font-mono);
+    }
 
     .reward-bar-row { margin: 8px 0; }
-    .reward-bar-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .reward-bar-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    #reward-breakdown .reward-bar-header .label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    #reward-breakdown .reward-bar-header .value { font-size: 12px; color: rgba(255, 255, 255, 0.82); }
     .reward-bar-track { height: 2px; background: var(--border); position: relative; }
     .reward-bar-fill  { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); transition: width 0.5s ease; }
 
     .eval-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     .eval-table th {
-      text-align: left; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
-      color: var(--dim); padding: 6px 0; border-bottom: 1px solid var(--border); font-weight: normal;
+      text-align: left;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.55);
+      padding: 8px 0 7px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 500;
     }
     .eval-table td {
-      font-size: 12px; color: var(--text); padding: 7px 0; border-bottom: 1px solid var(--border);
-      vertical-align: top; line-height: 1.5;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.78);
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.5;
     }
-    .eval-table td:last-child { text-align: right; color: var(--bright); }
+    .eval-table td:last-child { text-align: right; color: rgba(255, 255, 255, 0.9); }
     .eval-table tr:last-child td { border-bottom: none; }
 
     .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
     .export-btn {
       padding: 8px 10px; border: 1px solid var(--border); background: transparent;
-      font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em;
-      text-transform: uppercase; color: var(--dim); cursor: pointer; text-align: left;
+      font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: rgba(255, 255, 255, 0.52); cursor: pointer; text-align: left;
       transition: border-color 0.15s, color 0.15s;
     }
     .export-btn:hover { border-color: var(--muted); color: var(--text); }
@@ -405,11 +703,21 @@
     <div class="nav__tab" id="tab-reward-engine" onclick="switchTab('reward-engine')">Reward Function</div>
   </div>
   <div class="nav__status">
-    <div class="status-dot" id="status-dot"></div>
-    <span class="status-text" id="status-text"># READY</span>
-    <span class="status-cursor" id="status-cursor"></span>
+    <span class="status-text" id="status-text">READY</span>
+    <div class="status-signal status-signal--ready" id="status-signal" aria-hidden="true">
+      <span class="status-signal__bar"></span>
+      <span class="status-signal__bar"></span>
+      <span class="status-signal__bar"></span>
+    </div>
   </div>
-  <div class="nav__version">autorl</div>
+  <div class="nav__actions">
+    <button type="button" class="nav-icon-btn" id="nav-btn-profile" title="Profile" aria-label="Profile">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+    </button>
+    <button type="button" class="nav-icon-btn" id="nav-btn-settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/></svg>
+    </button>
+  </div>
 </nav>
 
 <div id="app">
@@ -427,7 +735,7 @@
           <textarea
             class="cmd-textarea" id="cmd-input"
             placeholder="describe what you want the robot to do..."
-            spellcheck="false" autocomplete="off" rows="4"
+            spellcheck="false" autocomplete="off" rows="5"
           ></textarea>
           <div class="cmd-bar">
             <div class="cmd-bar-left">
@@ -469,24 +777,22 @@
   <div class="panel panel--center" id="panel-center">
 
     <div class="sim-toolbar">
-      <div class="sim-toolbar__left">
-        <div class="toolbar-item">
-          <span class="label">Training Goal</span>
-          <span class="value" id="toolbar-goal" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span>
-        </div>
+      <div class="sim-toolbar__goal-row">
+        <span class="sim-toolbar__goal-label">TRAINING GOAL</span>
+        <span class="sim-toolbar__goal-text" id="toolbar-goal">—</span>
       </div>
       <div class="sim-toolbar__right">
-        <div class="toolbar-item">
-          <span class="label">Timestep</span>
-          <span class="value" id="step-counter">0</span>
+        <div class="toolbar-item toolbar-item--metric">
+          <span class="label label--toolbar-metric">Timestep</span>
+          <span class="value value--toolbar-metric" id="step-counter">0</span>
         </div>
-        <div class="toolbar-item">
-          <span class="label">Rewrites</span>
-          <span class="value" id="rewrite-counter">0</span>
+        <div class="toolbar-item toolbar-item--metric">
+          <span class="label label--toolbar-metric">Rewrites</span>
+          <span class="value value--toolbar-metric" id="rewrite-counter">0</span>
         </div>
-        <div class="toolbar-item">
-          <span class="label">Checkpoints</span>
-          <span class="value" id="checkpoint-counter">0</span>
+        <div class="toolbar-item toolbar-item--metric">
+          <span class="label label--toolbar-metric">Checkpoints</span>
+          <span class="value value--toolbar-metric" id="checkpoint-counter">0</span>
         </div>
       </div>
     </div>
@@ -521,7 +827,7 @@
 
       <div class="metric-block">
         <div class="panel__header">
-          <span class="label label--bright">Training Metrics</span>
+          <span class="label label--bright label--like-cmd-header">Training Metrics</span>
           <span class="section-idx">E01</span>
         </div>
         <div class="metric-grid">
@@ -590,7 +896,7 @@
           <span class="section-idx">E05</span>
         </div>
         <div id="reward-breakdown">
-          <div style="font-size:9px;color:var(--muted);">— awaiting checkpoint —</div>
+          <div class="metric-placeholder">— awaiting checkpoint —</div>
         </div>
       </div>
 
@@ -663,6 +969,14 @@ let sparkR, sparkT;
 let activeEventSource = null;
 let idleT = 0;
 
+/** Trim and capitalize the first letter of the goal for display. */
+function formatGoalDisplay(goal) {
+  if (!goal || typeof goal !== 'string') return goal;
+  const t = goal.trim();
+  if (!t) return goal;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 /* ── SSE ─────────────────────────────────────────────────────────── */
 function connectSSE(goal) {
   if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
@@ -674,13 +988,14 @@ function connectSSE(goal) {
     totalTimesteps: 0, totalRewrites: 0, checkpointCount: 0, lastBehavior: null,
   });
 
-  setNavStatus('training', '# TRAINING', true);
-  document.getElementById('env-tag-display').textContent = 'GOAL: ' + goal.slice(0, 36);
-  document.getElementById('toolbar-goal').textContent = goal.slice(0, 28);
+  setNavStatus('training', 'TRAINING');
+  const goalShown = formatGoalDisplay(goal);
+  document.getElementById('env-tag-display').textContent = 'GOAL: ' + goalShown;
+  document.getElementById('toolbar-goal').textContent = goalShown;
   document.getElementById('sim-state-tag').textContent = 'STATUS: CONNECTING';
   document.getElementById('curriculum-list').innerHTML = '<div class="curriculum-empty">— analyzing goal —</div>';
   document.getElementById('critic-feed-scroll').innerHTML = '<div class="critic-empty">— no verdicts yet —</div>';
-  document.getElementById('reward-breakdown').innerHTML = '<div style="font-size:9px;color:var(--muted);">— awaiting checkpoint —</div>';
+  document.getElementById('reward-breakdown').innerHTML = '<div class="metric-placeholder">— awaiting checkpoint —</div>';
   document.getElementById('step-counter').textContent = '0';
   document.getElementById('rewrite-counter').textContent = '0';
   document.getElementById('checkpoint-counter').textContent = '0';
@@ -706,7 +1021,7 @@ function connectSSE(goal) {
 
   es.onerror = () => {
     state.status = 'error';
-    setNavStatus('error', '# CONNECTION LOST', false);
+    setNavStatus('error', 'CONNECTION LOST');
     document.getElementById('sim-state-tag').textContent = 'STATUS: ERROR';
     log('SSE connection lost', 'err');
     es.close();
@@ -754,7 +1069,7 @@ function onRewardFn(ev) {
   document.getElementById('re-version-label').textContent = 'v' + state.rewardVersion;
   document.getElementById('reward-tag-display').textContent = 'REWARD FN: v' + state.rewardVersion;
   document.getElementById('sim-state-tag').textContent = 'STATUS: TRAINING';
-  setNavStatus('training', '# TRAINING — REWARD v' + state.rewardVersion, true);
+  setNavStatus('training', 'TRAINING — REWARD v' + state.rewardVersion);
 
   if (state.rewardVersion > 1) {
     state.totalRewrites++;
@@ -848,7 +1163,7 @@ function onCheckpoint(ev) {
 
 function onDone() {
   state.status = 'complete';
-  setNavStatus('done', '# TRAINING COMPLETE', false);
+  setNavStatus('done', 'TRAINING COMPLETE');
   document.getElementById('sim-state-tag').textContent = 'STATUS: COMPLETE';
   log('Training finished', 'ok');
   setInputEnabled(true);
@@ -857,7 +1172,7 @@ function onDone() {
 
 function onError(ev) {
   state.status = 'error';
-  setNavStatus('error', '# ERROR', false);
+  setNavStatus('error', 'ERROR');
   document.getElementById('sim-state-tag').textContent = 'STATUS: ERROR';
   log('Server error: ' + (ev.message || 'unknown'), 'err');
   setInputEnabled(true);
@@ -924,14 +1239,17 @@ function buildRewardBreakdown(behavior) {
 }
 
 /* ── STATUS & NAV ────────────────────────────────────────────────── */
-function setNavStatus(mode, text, cursor) {
-  const dot = document.getElementById('status-dot');
+function setNavStatus(mode, text) {
+  const sig = document.getElementById('status-signal');
   const label = document.getElementById('status-text');
-  const cur = document.getElementById('status-cursor');
-  dot.className = 'status-dot' + (mode === 'training' ? ' running' : mode === 'error' ? ' error' : mode === 'done' ? ' done' : '');
+  const sigClass =
+    mode === 'training' ? 'status-signal status-signal--running' :
+    mode === 'error' ? 'status-signal status-signal--error' :
+    mode === 'done' ? 'status-signal status-signal--done' :
+    'status-signal status-signal--ready';
+  sig.className = sigClass;
   label.className = 'status-text' + (mode === 'error' ? ' error' : mode === 'done' ? ' done' : '');
   label.textContent = text;
-  cur.className = 'status-cursor' + (cursor ? ' visible' : '');
 }
 
 function switchTab(name) {
