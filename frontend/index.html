@@ -1,354 +1,1164 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AutoRL</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-    background: #0a0a0f;
-    color: #e0e0e0;
-    min-height: 100vh;
-  }
-  .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoRL — Autonomous RL Training System</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  h1 { font-size: 2rem; color: #8b5cf6; margin-bottom: 0.25rem; }
-  .subtitle { color: #555; font-size: 0.85rem; margin-bottom: 1.5rem; }
+    :root {
+      --black:      #0a0a0a;
+      --bg:         #0d0d0d;
+      --surface:    #111111;
+      --border:     #1f1f1f;
+      --border-mid: #2a2a2a;
+      --muted:      #3a3a3a;
+      --dim:        #555555;
+      --ghost:      #888888;
+      --text:       #c8c8c8;
+      --bright:     #e8e8e8;
+      --white:      #f0f0f0;
+      --accent:     #ffffff;
+      --warn:       #a8a8a8;
+      --green:      #39ff14;
+      --red:        #ff3333;
+      --amber:      #ffaa00;
 
-  .input-row { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
-  input[type="text"] {
-    flex: 1; padding: 0.75rem 1rem; background: #1a1a2e;
-    border: 1px solid #333; border-radius: 8px;
-    color: #e0e0e0; font-size: 1rem; font-family: inherit;
-  }
-  input:focus { outline: none; border-color: #8b5cf6; }
-  button {
-    padding: 0.75rem 1.5rem; background: #8b5cf6; color: white;
-    border: none; border-radius: 8px; cursor: pointer;
-    font-size: 1rem; font-family: inherit; transition: background 0.2s;
-    white-space: nowrap;
-  }
-  button:hover { background: #7c3aed; }
-  button:disabled { background: #333; cursor: not-allowed; color: #666; }
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+      --font-sans: 'Inter', 'Helvetica Neue', Arial, sans-serif;
 
-  .status-bar {
-    padding: 0.6rem 1rem; background: #12121a; border: 1px solid #1e1e2e;
-    border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.85rem;
-    display: flex; align-items: center; gap: 0.5rem;
-  }
-  .status-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: #555;
-    flex-shrink: 0;
-  }
-  .status-dot.active { background: #8b5cf6; animation: pulse 1.5s infinite; }
-  .status-dot.done { background: #6ee7b7; }
-  .status-dot.error { background: #fca5a5; }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
-  }
+      --nav-h:   48px;
+      --col-l:   300px;
+      --col-r:   320px;
+    }
 
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
-  .panel {
-    background: #12121a; border: 1px solid #1e1e2e;
-    border-radius: 12px; padding: 1.5rem;
-  }
-  .panel h2 {
-    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em;
-    color: #555; margin-bottom: 1rem;
-  }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--black);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+      letter-spacing: 0.01em;
+      -webkit-font-smoothing: antialiased;
+    }
 
-  .gif-container { text-align: center; }
-  .gif-container img {
-    max-width: 100%; border-radius: 8px; border: 1px solid #2a2a3a;
-  }
-  .gif-placeholder {
-    height: 270px; display: flex; align-items: center; justify-content: center;
-    color: #333; border: 1px dashed #2a2a3a; border-radius: 8px; font-size: 0.85rem;
-  }
+    .label {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--dim);
+      font-family: var(--font-mono);
+    }
+    .label--bright { color: #9a9a9a; }
+    .label--accent { color: var(--white); }
 
-  .metric-row {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 0.6rem 0; border-bottom: 1px solid #1a1a2a;
-  }
-  .metric-row:last-child { border-bottom: none; }
-  .metric-label { color: #666; font-size: 0.85rem; }
-  .metric-value { color: #8b5cf6; font-weight: 700; font-size: 0.95rem; }
+    .value { font-size: 13px; color: var(--bright); font-family: var(--font-mono); }
+    .value--lg { font-size: 20px; color: var(--accent); letter-spacing: -0.02em; }
+    .value--xl { font-size: 30px; color: var(--accent); letter-spacing: -0.04em; line-height: 1; }
 
-  .chart-area {
-    margin-top: 1rem; padding: 0.75rem; background: #0d0d14;
-    border-radius: 8px; min-height: 100px;
-  }
-  .chart-area svg { width: 100%; height: 100px; }
-  .chart-line { fill: none; stroke: #8b5cf6; stroke-width: 2; }
-  .chart-dot { fill: #8b5cf6; }
-  .chart-label { fill: #555; font-size: 10px; font-family: inherit; }
+    .divider      { border: none; border-top: 1px solid var(--border); }
 
-  .critic-badge {
-    display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px;
-    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;
-    text-transform: uppercase; margin-bottom: 0.5rem;
-  }
-  .badge-continue { background: #065f46; color: #6ee7b7; }
-  .badge-intervene { background: #78350f; color: #fbbf24; }
-  .badge-stuck { background: #7f1d1d; color: #fca5a5; }
-  .critic-text { font-size: 0.85rem; color: #888; line-height: 1.6; }
-  .critic-suggestion { color: #8b5cf6; margin-top: 0.4rem; }
+    /* NAV */
+    #nav {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: var(--nav-h);
+      background: var(--black);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: stretch; z-index: 100;
+    }
+    .nav__logo {
+      display: flex; align-items: center; padding: 0 20px;
+      border-right: 1px solid var(--border); min-width: 180px; gap: 10px;
+      cursor: default; user-select: none;
+    }
+    .nav__logo-mark { width: 8px; height: 8px; background: var(--white); display: inline-block; flex-shrink: 0; }
+    .nav__logo-text { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--white); font-weight: 700; }
 
-  pre {
-    background: #0d0d14; padding: 1rem; border-radius: 8px;
-    overflow-x: auto; font-size: 0.8rem; line-height: 1.6;
-    color: #a5f3fc; max-height: 280px; overflow-y: auto;
-    border: 1px solid #1a1a2a;
-  }
+    .nav__tabs { display: flex; align-items: stretch; flex: 1; }
+    .nav__tab {
+      display: flex; align-items: center; padding: 0 22px;
+      border-right: 1px solid var(--border);
+      font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--dim); cursor: pointer;
+      transition: color 0.15s, background 0.15s; user-select: none; white-space: nowrap;
+    }
+    .nav__tab:hover { color: var(--ghost); background: var(--surface); }
+    .nav__tab.active { color: var(--white); border-bottom: 1px solid var(--white); }
 
-  .log {
-    max-height: 180px; overflow-y: auto; font-size: 0.75rem;
-    color: #555; line-height: 1.8;
-  }
-  .log-entry { padding: 0.15rem 0; border-bottom: 1px solid #111; }
-  .log-time { color: #333; margin-right: 0.5rem; }
+    .nav__status {
+      display: flex; align-items: center; padding: 0 20px; gap: 8px;
+      border-left: 1px solid var(--border); margin-left: auto;
+    }
+    .status-dot {
+      width: 5px; height: 5px; border-radius: 50%; background: var(--muted);
+      transition: background 0.3s; flex-shrink: 0;
+    }
+    .status-dot.running { background: var(--white); animation: pulse 1.4s ease infinite; }
+    .status-dot.error   { background: var(--red); }
+    .status-dot.done    { background: var(--green); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
-  @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
-</style>
+    .status-text { font-size: 12px; letter-spacing: 0.1em; color: var(--ghost); font-family: var(--font-mono); }
+    .status-text.error  { color: var(--red); }
+    .status-text.done   { color: var(--green); }
+    .status-cursor {
+      display: inline-block; width: 5px; height: 9px; background: var(--ghost);
+      vertical-align: middle; margin-left: 2px;
+      animation: blink 1.1s step-end infinite; opacity: 0;
+    }
+    .status-cursor.visible { opacity: 1; }
+
+    .nav__version {
+      display: flex; align-items: center; padding: 0 18px;
+      border-left: 1px solid var(--border); font-size: 10px; color: var(--muted); letter-spacing: 0.08em;
+    }
+
+    /* LAYOUT */
+    #app {
+      display: grid; grid-template-columns: var(--col-l) 1fr var(--col-r);
+      height: 100vh; padding-top: var(--nav-h);
+    }
+
+    .panel { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+    .panel--left   { border-right: 1px solid var(--border); }
+    .panel--right  { border-left: 1px solid var(--border); }
+    .panel--center { background: var(--black); }
+
+    .panel__section { border-bottom: 1px solid var(--border); padding: 18px 18px; }
+    .panel__section:last-child { border-bottom: none; }
+    .panel__header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+    }
+
+    .scroll {
+      overflow-y: auto; flex: 1;
+      scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+    }
+    .scroll::-webkit-scrollbar { width: 3px; }
+    .scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 0; }
+
+    #panel-left .scroll { display: flex; flex-direction: column; }
+    #panel-right .scroll { display: flex; flex-direction: column; }
+
+    .section-idx { font-size: 9px; color: var(--muted); letter-spacing: 0.06em; font-family: var(--font-mono); }
+
+    /* BUTTONS */
+    .btn {
+      padding: 9px 14px; font-family: var(--font-mono); font-size: 10px;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      border: 1px solid var(--border-mid); background: transparent; color: var(--ghost);
+      cursor: pointer; transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .btn:hover { border-color: var(--muted); color: var(--white); background: var(--surface); }
+
+    /* LOG */
+    #log-area { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .log-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 18px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .log-body {
+      flex: 1; overflow-y: auto; padding: 10px 16px;
+      scrollbar-width: thin; scrollbar-color: var(--border) transparent; min-height: 80px;
+    }
+    .log-body::-webkit-scrollbar { width: 2px; }
+    .log-body::-webkit-scrollbar-thumb { background: var(--border); }
+    .log-line { display: flex; gap: 10px; font-size: 11px; line-height: 1.65; }
+    .log-line .ts  { color: var(--muted); flex-shrink: 0; }
+    .log-line .msg { color: #666; }
+    .log-line .msg.info { color: #9a9a9a; }
+    .log-line .msg.warn { color: var(--warn); }
+    .log-line .msg.ok   { color: #666; }
+    .log-line .msg.err  { color: var(--red); }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* CENTER PANEL */
+    #panel-center { display: flex; flex-direction: column; position: relative; }
+
+    .sim-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; height: 44px;
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .sim-toolbar__left, .sim-toolbar__right { display: flex; align-items: center; gap: 20px; }
+    .toolbar-item { display: flex; align-items: center; gap: 8px; }
+
+    #sim-canvas-wrap {
+      flex: 1; position: relative; overflow: hidden; background: #080808;
+    }
+    canvas#sim-canvas { width: 100%; height: 100%; display: block; }
+
+    /* Video/GIF layer */
+    #media-layer {
+      position: absolute; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    #media-layer video, #media-layer img {
+      max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: auto;
+    }
+
+    .corner-tag {
+      position: absolute; font-size: 10px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #484848; font-family: var(--font-mono); z-index: 2;
+    }
+    .corner-tag--tl { top: 14px; left: 16px; }
+    .corner-tag--tr { top: 14px; right: 16px; }
+    .corner-tag--bl { bottom: 14px; left: 16px; }
+    .corner-tag--br { bottom: 14px; right: 16px; }
+
+    .crosshair-h, .crosshair-v { position: absolute; background: var(--border); pointer-events: none; }
+    .crosshair-h { left: 0; right: 0; top: 50%; height: 1px; }
+    .crosshair-v { top: 0; bottom: 0; left: 50%; width: 1px; }
+
+    /* Progress bar at bottom of center */
+    .playback-bar {
+      display: flex; align-items: center; gap: 14px; padding: 0 18px;
+      height: 40px; border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+    .timeline-track { flex: 1; height: 2px; background: var(--border); position: relative; }
+    .timeline-fill  { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); transition: width 0.3s linear; }
+    .timeline-head  { position: absolute; top: 50%; width: 8px; height: 8px; background: var(--white); transform: translate(-50%,-50%); transition: left 0.3s linear; }
+
+    /* COMMAND INPUT */
+    .cmd-section { border-bottom: 1px solid var(--border); padding: 18px 16px 16px; }
+    .cmd-header  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+
+    .cmd-wrap {
+      position: relative; border: 1px solid #252525; border-radius: 6px;
+      background: #111314; transition: border-color 0.25s; overflow: hidden;
+    }
+    .cmd-wrap:focus-within { border-color: #3a3a3a; background: #121415; }
+
+    .cmd-textarea {
+      width: 100%; min-height: 96px; max-height: 160px;
+      background: transparent; border: none; outline: none; resize: none;
+      font-family: var(--font-mono); font-size: 13px; color: var(--text);
+      line-height: 1.7; padding: 14px 14px 8px; caret-color: #888;
+      display: block; overflow-y: auto; scrollbar-width: none;
+    }
+    .cmd-textarea::-webkit-scrollbar { display: none; }
+    .cmd-textarea::placeholder { color: #3e3e3e; font-style: normal; letter-spacing: 0.01em; }
+    .cmd-textarea:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .cmd-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 12px 9px; border-top: 1px solid #1e1e1e;
+    }
+    .cmd-bar-left { display: flex; align-items: center; gap: 12px; }
+    .cmd-mode-tag { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #505050; display: flex; align-items: center; gap: 6px; }
+    .cmd-mode-tag .mode-dot { width: 5px; height: 5px; border-radius: 50%; background: #484848; }
+    .cmd-hotkey { font-size: 9px; color: #404040; letter-spacing: 0.08em; }
+
+    .cmd-send {
+      width: 22px; height: 22px; border: 1px solid #2e2e2e; border-radius: 4px;
+      background: transparent; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.15s, background 0.15s; flex-shrink: 0;
+    }
+    .cmd-send:hover { border-color: #4a4a4a; background: #1c1c1c; }
+    .cmd-send svg { width: 9px; height: 9px; fill: #555; }
+    .cmd-send:hover svg { fill: #aaa; }
+
+    .cmd-suggestions { margin-top: 12px; display: flex; flex-direction: column; }
+    .cmd-suggestion {
+      display: flex; align-items: baseline; gap: 10px;
+      padding: 7px 2px; border-bottom: 1px solid #1a1a1a;
+      cursor: pointer; transition: background 0.1s;
+    }
+    .cmd-suggestion:last-child { border-bottom: none; }
+    .cmd-suggestion:hover { background: #161616; }
+    .cmd-suggestion:hover .sug-text { color: #9a9a9a; }
+    .sug-arrow { font-size: 9px; color: #2e2e2e; flex-shrink: 0; transition: color 0.1s; }
+    .cmd-suggestion:hover .sug-arrow { color: #555; }
+    .sug-text { font-size: 11px; color: #545454; font-family: var(--font-mono); line-height: 1.55; transition: color 0.1s; }
+    .sug-text em { font-style: normal; color: #6e6e6e; }
+    .cmd-suggestions-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #2e2e2e; margin-bottom: 8px; font-family: var(--font-mono); }
+
+    /* GOAL SPEC / CURRICULUM */
+    #curriculum-section { padding: 18px 16px 14px; border-bottom: 1px solid var(--border); }
+    .curriculum-empty { font-size: 11px; color: var(--muted); padding: 8px 0; letter-spacing: 0.05em; }
+
+    .goal-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 6px 0; font-size: 11px; color: var(--ghost); line-height: 1.5;
+    }
+    .goal-item__icon { flex-shrink: 0; font-size: 9px; margin-top: 2px; color: var(--dim); }
+    .goal-item--objective { color: var(--white); font-size: 12px; }
+    .goal-section-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 10px; margin-bottom: 4px; }
+
+    /* CRITIC FEED */
+    #critic-feed-section { padding: 18px 18px 0; border-bottom: 1px solid var(--border); }
+    #critic-feed-scroll {
+      max-height: 220px; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+      margin-top: 10px; padding-bottom: 14px;
+    }
+    #critic-feed-scroll::-webkit-scrollbar { width: 2px; }
+    #critic-feed-scroll::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .critic-empty { font-size: 11px; color: var(--muted); padding: 8px 0; letter-spacing: 0.05em; }
+
+    .critic-card { border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .critic-card:last-child { border-bottom: none; }
+
+    .critic-card__head { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+    .critic-ts { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; font-family: var(--font-mono); flex-shrink: 0; }
+    .critic-badge {
+      font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+      font-family: var(--font-mono); flex-shrink: 0;
+    }
+    .critic-badge--converging  { color: var(--green); }
+    .critic-badge--intervening { color: var(--red); }
+    .critic-badge--stuck       { color: var(--amber); }
+
+    .critic-reasoning {
+      font-size: 11px; color: #666; line-height: 1.6;
+      display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3;
+      -webkit-box-orient: vertical; overflow: hidden; font-family: var(--font-mono);
+    }
+    .critic-suggestion { font-size: 10px; color: var(--dim); margin-top: 4px; line-height: 1.5; }
+
+    /* RIGHT PANEL */
+    .metric-block { padding: 18px 18px; border-bottom: 1px solid var(--border); }
+    .metric-grid  { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .metric-cell  { display: flex; flex-direction: column; gap: 5px; }
+
+    .sparkline-wrap { margin-top: 12px; position: relative; height: 56px; }
+    canvas.sparkline { width: 100%; height: 100%; display: block; }
+    .sparkline-labels { display: flex; justify-content: space-between; margin-top: 5px; }
+
+    .reward-bar-row { margin: 8px 0; }
+    .reward-bar-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .reward-bar-track { height: 2px; background: var(--border); position: relative; }
+    .reward-bar-fill  { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); transition: width 0.5s ease; }
+
+    .eval-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .eval-table th {
+      text-align: left; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--dim); padding: 6px 0; border-bottom: 1px solid var(--border); font-weight: normal;
+    }
+    .eval-table td {
+      font-size: 12px; color: var(--text); padding: 7px 0; border-bottom: 1px solid var(--border);
+      vertical-align: top; line-height: 1.5;
+    }
+    .eval-table td:last-child { text-align: right; color: var(--bright); }
+    .eval-table tr:last-child td { border-bottom: none; }
+
+    .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+    .export-btn {
+      padding: 8px 10px; border: 1px solid var(--border); background: transparent;
+      font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--dim); cursor: pointer; text-align: left;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .export-btn:hover { border-color: var(--muted); color: var(--text); }
+
+    /* REWARD ENGINE OVERLAY */
+    #reward-engine-view {
+      position: fixed; top: var(--nav-h); left: var(--col-l); right: 0; bottom: 0;
+      background: var(--black); border-left: 1px solid var(--border);
+      display: none; flex-direction: column; z-index: 50;
+    }
+    #reward-engine-view.active { display: flex; }
+
+    .re-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; height: 38px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .re-body { flex: 1; overflow: hidden; position: relative; padding: 20px; }
+    .re-code-wrap {
+      height: 100%; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+      border: 1px solid var(--border); background: #080808;
+    }
+    .re-code-wrap::-webkit-scrollbar { width: 3px; }
+    .re-code-wrap::-webkit-scrollbar-thumb { background: var(--border); }
+
+    #re-code-display {
+      font-family: var(--font-mono); font-size: 13px; color: var(--text);
+      line-height: 1.8; padding: 20px 22px; white-space: pre; min-height: 100%;
+    }
+
+    [data-tip] { position: relative; }
+    [data-tip]:hover::after {
+      content: attr(data-tip); position: absolute; bottom: calc(100% + 6px);
+      left: 50%; transform: translateX(-50%);
+      background: var(--surface); border: 1px solid var(--border-mid);
+      padding: 4px 8px; font-size: 9px; letter-spacing: 0.06em;
+      color: var(--text); white-space: nowrap; pointer-events: none; z-index: 50;
+    }
+  </style>
 </head>
 <body>
-<div class="container">
-  <h1>AutoRL</h1>
-  <p class="subtitle">Autonomous reinforcement learning with AI-generated reward functions</p>
 
-  <div class="input-row">
-    <input type="text" id="goal" placeholder="Describe a training goal, e.g. &quot;train the robot to walk forward&quot;" />
-    <button id="startBtn" onclick="startTraining()">Start Training</button>
+<nav id="nav">
+  <div class="nav__logo">
+    <span class="nav__logo-mark"></span>
+    <span class="nav__logo-text">AutoRL</span>
+  </div>
+  <div class="nav__tabs">
+    <div class="nav__tab active" id="tab-simulation" onclick="switchTab('simulation')">Training</div>
+    <div class="nav__tab" id="tab-reward-engine" onclick="switchTab('reward-engine')">Reward Function</div>
+  </div>
+  <div class="nav__status">
+    <div class="status-dot" id="status-dot"></div>
+    <span class="status-text" id="status-text"># READY</span>
+    <span class="status-cursor" id="status-cursor"></span>
+  </div>
+  <div class="nav__version">autorl</div>
+</nav>
+
+<div id="app">
+
+  <!-- LEFT PANEL -->
+  <div class="panel panel--left" id="panel-left">
+    <div class="scroll">
+
+      <div class="cmd-section">
+        <div class="cmd-header">
+          <span class="label label--bright">Start Training</span>
+          <span class="section-idx">C01</span>
+        </div>
+        <div class="cmd-wrap" id="cmd-wrap">
+          <textarea
+            class="cmd-textarea" id="cmd-input"
+            placeholder="describe what you want the robot to do..."
+            spellcheck="false" autocomplete="off" rows="4"
+          ></textarea>
+          <div class="cmd-bar">
+            <div class="cmd-bar-left">
+              <span class="cmd-mode-tag"><span class="mode-dot"></span>Agent</span>
+              <span class="cmd-hotkey">↵ train</span>
+            </div>
+            <button class="cmd-send" id="cmd-send-btn">
+              <svg viewBox="0 0 10 10"><path d="M1 9 L9 5 L1 1 L1 4.2 L6.5 5 L1 5.8 Z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="cmd-suggestions" id="cmd-suggestions">
+          <div class="cmd-suggestions-label">suggestions</div>
+        </div>
+      </div>
+
+      <div id="curriculum-section">
+        <div class="panel__header" style="margin-bottom:8px">
+          <span class="label label--bright">Goal Analysis</span>
+          <span class="section-idx">C02</span>
+        </div>
+        <div id="curriculum-list">
+          <div class="curriculum-empty">— awaiting goal —</div>
+        </div>
+      </div>
+
+      <div id="log-area">
+        <div class="log-header">
+          <span class="label label--bright">Event Log</span>
+          <button class="btn" style="padding:3px 8px;font-size:8px;" onclick="clearLog()">Clear</button>
+        </div>
+        <div class="log-body" id="log-body"></div>
+      </div>
+
+    </div>
   </div>
 
-  <div class="status-bar">
-    <span class="status-dot" id="statusDot"></span>
-    <span id="statusText">Ready</span>
-  </div>
+  <!-- CENTER PANEL -->
+  <div class="panel panel--center" id="panel-center">
 
-  <div class="grid">
-    <div class="panel">
-      <h2>Latest Episode</h2>
-      <div class="gif-container" id="gifContainer">
-        <div class="gif-placeholder">No episodes recorded yet</div>
+    <div class="sim-toolbar">
+      <div class="sim-toolbar__left">
+        <div class="toolbar-item">
+          <span class="label">Training Goal</span>
+          <span class="value" id="toolbar-goal" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span>
+        </div>
+      </div>
+      <div class="sim-toolbar__right">
+        <div class="toolbar-item">
+          <span class="label">Timestep</span>
+          <span class="value" id="step-counter">0</span>
+        </div>
+        <div class="toolbar-item">
+          <span class="label">Rewrites</span>
+          <span class="value" id="rewrite-counter">0</span>
+        </div>
+        <div class="toolbar-item">
+          <span class="label">Checkpoints</span>
+          <span class="value" id="checkpoint-counter">0</span>
+        </div>
       </div>
     </div>
 
-    <div class="panel">
-      <h2>Training Metrics</h2>
-      <div>
-        <div class="metric-row">
-          <span class="metric-label">Timestep</span>
-          <span class="metric-value" id="mTimestep">&mdash;</span>
+    <div id="sim-canvas-wrap">
+      <canvas id="sim-canvas"></canvas>
+      <div id="media-layer"></div>
+
+      <span class="corner-tag corner-tag--tl" id="env-tag-display">GOAL: —</span>
+      <span class="corner-tag corner-tag--tr" id="reward-tag-display">REWARD FN: —</span>
+      <span class="corner-tag corner-tag--bl" id="sim-state-tag">STATUS: IDLE</span>
+      <span class="corner-tag corner-tag--br" id="fps-tag">STEP: 0</span>
+
+      <div class="crosshair-h"></div>
+      <div class="crosshair-v"></div>
+    </div>
+
+    <div class="playback-bar">
+      <span class="label" style="min-width:64px">Progress</span>
+      <div class="timeline-track" id="timeline-track">
+        <div class="timeline-fill" id="timeline-fill" style="width:0%"></div>
+        <div class="timeline-head" id="timeline-head" style="left:0%"></div>
+      </div>
+      <span class="label" id="playback-time" style="min-width:100px;text-align:right">0 / 20M</span>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel panel--right" id="panel-right">
+    <div class="scroll">
+
+      <div class="metric-block">
+        <div class="panel__header">
+          <span class="label label--bright">Training Metrics</span>
+          <span class="section-idx">E01</span>
         </div>
-        <div class="metric-row">
-          <span class="metric-label">Mean Reward</span>
-          <span class="metric-value" id="mReward">&mdash;</span>
-        </div>
-        <div class="metric-row">
-          <span class="metric-label">Checkpoints</span>
-          <span class="metric-value" id="mCheckpoints">0</span>
+        <div class="metric-grid">
+          <div class="metric-cell">
+            <span class="label">Mean Reward</span>
+            <span class="value--xl" id="m-reward">—</span>
+          </div>
+          <div class="metric-cell">
+            <span class="label">Checkpoints</span>
+            <span class="value--xl" id="m-checkpoints">0</span>
+          </div>
+          <div class="metric-cell">
+            <span class="label">Timesteps</span>
+            <span class="value--lg" id="m-timesteps">—</span>
+          </div>
+          <div class="metric-cell">
+            <span class="label">Interventions</span>
+            <span class="value--lg" id="m-interventions">0</span>
+          </div>
         </div>
       </div>
-      <div style="margin-top:1rem;">
-        <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem;">
-          <span class="metric-label">Progress (500k steps)</span>
-          <span class="metric-label" id="progressLabel">0%</span>
+
+      <div class="metric-block">
+        <div class="panel__header">
+          <span class="label label--bright">Reward Signal</span>
+          <span class="section-idx">E02</span>
         </div>
-        <div style="background:#1a1a2e;border-radius:999px;height:6px;overflow:hidden;">
-          <div id="progressBar" style="height:100%;width:0%;background:#8b5cf6;border-radius:999px;transition:width 0.4s ease;"></div>
+        <div class="sparkline-wrap">
+          <canvas class="sparkline" id="spark-reward"></canvas>
+        </div>
+        <div class="sparkline-labels">
+          <span class="label">t=0</span>
+          <span class="label" id="spark-max-label">—</span>
+          <span class="label" id="spark-t-label">t=—</span>
         </div>
       </div>
-      <div class="chart-area" id="chartArea">
-        <svg id="chart" viewBox="0 0 400 100"></svg>
+
+      <div class="metric-block">
+        <div class="panel__header">
+          <span class="label label--bright">Reward Trend</span>
+          <span class="section-idx">E03</span>
+        </div>
+        <div class="sparkline-wrap">
+          <canvas class="sparkline" id="spark-trend"></canvas>
+        </div>
+        <div class="sparkline-labels">
+          <span class="label">Δ worst</span>
+          <span class="label" id="trend-cur">—</span>
+          <span class="label">Δ best</span>
+        </div>
       </div>
+
+      <div id="critic-feed-section">
+        <div class="panel__header">
+          <span class="label label--bright">Critic Feedback</span>
+          <span class="section-idx">E04</span>
+        </div>
+        <div id="critic-feed-scroll">
+          <div class="critic-empty">— no verdicts yet —</div>
+        </div>
+      </div>
+
+      <div class="metric-block">
+        <div class="panel__header">
+          <span class="label label--bright">Reward Breakdown</span>
+          <span class="section-idx">E05</span>
+        </div>
+        <div id="reward-breakdown">
+          <div style="font-size:9px;color:var(--muted);">— awaiting checkpoint —</div>
+        </div>
+      </div>
+
+      <div class="metric-block">
+        <div class="panel__header">
+          <span class="label label--bright">Latest Episode Stats</span>
+          <span class="section-idx">E06</span>
+        </div>
+        <table class="eval-table">
+          <thead><tr><th>Metric</th><th style="text-align:right">Value</th></tr></thead>
+          <tbody>
+            <tr><td>Mean Return</td><td id="ev-mean">—</td></tr>
+            <tr><td>Std. Dev.</td><td id="ev-std">—</td></tr>
+            <tr><td>Min / Max</td><td id="ev-minmax">—</td></tr>
+            <tr><td>Total Rewrites</td><td id="ev-rewrites">—</td></tr>
+            <tr><td>Total Timesteps</td><td id="ev-timesteps">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="metric-block">
+        <div class="panel__header">
+          <span class="label label--bright">Export</span>
+          <span class="section-idx">E07</span>
+        </div>
+        <div class="export-grid">
+          <button class="export-btn" onclick="exportJSON()">JSON Report</button>
+          <button class="export-btn" onclick="exportCSV()">CSV Metrics</button>
+        </div>
+      </div>
+
     </div>
   </div>
 
-  <div class="panel" style="margin-bottom:1.5rem">
-    <h2>Goal Analysis</h2>
-    <div id="goalSpec"><span class="critic-text">Waiting for goal analysis&hellip;</span></div>
-  </div>
+</div>
 
-  <div class="grid">
-    <div class="panel">
-      <h2>Critic Feedback</h2>
-      <div id="critic"><span class="critic-text">Waiting for first checkpoint&hellip;</span></div>
-    </div>
-    <div class="panel">
-      <h2>Current Reward Function</h2>
-      <pre id="rewardCode">No reward function generated yet.</pre>
-    </div>
+<!-- REWARD ENGINE OVERLAY -->
+<div id="reward-engine-view">
+  <div class="re-toolbar">
+    <span class="label label--bright">Current Reward Function</span>
+    <span class="label" id="re-version-label">v1</span>
   </div>
-
-  <div class="panel">
-    <h2>Event Log</h2>
-    <div class="log" id="log"></div>
+  <div class="re-body">
+    <div class="re-code-wrap">
+      <pre id="re-code-display">— no reward function loaded —</pre>
+    </div>
   </div>
 </div>
 
 <script>
-let eventSource = null;
-let checkpointCount = 0;
-let rewardHistory = [];
+const TOTAL_TIMESTEPS = 20000000;
 
-function log(msg) {
-  const el = document.getElementById('log');
-  const t = new Date().toLocaleTimeString();
-  el.innerHTML = '<div class="log-entry"><span class="log-time">' + t + '</span>' + msg + '</div>' + el.innerHTML;
+const state = {
+  status: 'idle',
+  goal: '',
+  checkpoints: [],
+  criticFeed: [],
+  rewardCurve: [],
+  currentRewardCode: null,
+  rewardVersion: 0,
+  totalTimesteps: 0,
+  totalRewrites: 0,
+  checkpointCount: 0,
+  lastBehavior: null,
+};
+
+let activeTab = 'simulation';
+let simCanvas, simCtx;
+let sparkR, sparkT;
+let activeEventSource = null;
+let idleT = 0;
+
+/* ── SSE ─────────────────────────────────────────────────────────── */
+function connectSSE(goal) {
+  if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
+
+  Object.assign(state, {
+    status: 'training', goal,
+    checkpoints: [], criticFeed: [], rewardCurve: [],
+    currentRewardCode: null, rewardVersion: 0,
+    totalTimesteps: 0, totalRewrites: 0, checkpointCount: 0, lastBehavior: null,
+  });
+
+  setNavStatus('training', '# TRAINING', true);
+  document.getElementById('env-tag-display').textContent = 'GOAL: ' + goal.slice(0, 36);
+  document.getElementById('toolbar-goal').textContent = goal.slice(0, 28);
+  document.getElementById('sim-state-tag').textContent = 'STATUS: CONNECTING';
+  document.getElementById('curriculum-list').innerHTML = '<div class="curriculum-empty">— analyzing goal —</div>';
+  document.getElementById('critic-feed-scroll').innerHTML = '<div class="critic-empty">— no verdicts yet —</div>';
+  document.getElementById('reward-breakdown').innerHTML = '<div style="font-size:9px;color:var(--muted);">— awaiting checkpoint —</div>';
+  document.getElementById('step-counter').textContent = '0';
+  document.getElementById('rewrite-counter').textContent = '0';
+  document.getElementById('checkpoint-counter').textContent = '0';
+  document.getElementById('m-reward').textContent = '—';
+  document.getElementById('m-checkpoints').textContent = '0';
+  document.getElementById('m-timesteps').textContent = '—';
+  document.getElementById('m-interventions').textContent = '0';
+  document.getElementById('timeline-fill').style.width = '0%';
+  document.getElementById('timeline-head').style.left = '0%';
+  document.getElementById('media-layer').innerHTML = '';
+  drawIdle();
+
+  log('Connecting to /train?goal=' + goal.slice(0, 40) + '...', 'info');
+
+  const es = new EventSource('/train?goal=' + encodeURIComponent(goal));
+  activeEventSource = es;
+
+  es.onmessage = (e) => {
+    let ev;
+    try { ev = JSON.parse(e.data); } catch { return; }
+    routeEvent(ev);
+  };
+
+  es.onerror = () => {
+    state.status = 'error';
+    setNavStatus('error', '# CONNECTION LOST', false);
+    document.getElementById('sim-state-tag').textContent = 'STATUS: ERROR';
+    log('SSE connection lost', 'err');
+    es.close();
+    activeEventSource = null;
+    setInputEnabled(true);
+  };
 }
 
-function setStatus(text, state) {
-  document.getElementById('statusText').textContent = text;
-  const dot = document.getElementById('statusDot');
-  dot.className = 'status-dot';
-  if (state) dot.classList.add(state);
+function routeEvent(ev) {
+  switch (ev.type) {
+    case 'goal_spec':  onGoalSpec(ev); break;
+    case 'reward_fn':  onRewardFn(ev); break;
+    case 'progress':   onProgress(ev); break;
+    case 'checkpoint': onCheckpoint(ev); break;
+    case 'done':       onDone(ev); break;
+    case 'error':      onError(ev); break;
+    default: log('Unknown event: ' + ev.type, 'warn');
+  }
 }
 
-function drawChart() {
-  if (rewardHistory.length < 1) return;
-  const svg = document.getElementById('chart');
-  const W = 400, H = 100, pad = 10;
-  const vals = rewardHistory.map(d => d.reward);
-  const minV = Math.min(...vals), maxV = Math.max(...vals);
-  const range = maxV - minV || 1;
-
-  function x(i) { return pad + (i / Math.max(rewardHistory.length - 1, 1)) * (W - 2 * pad); }
-  function y(v) { return H - pad - ((v - minV) / range) * (H - 2 * pad); }
-
-  let pathD = rewardHistory.map((d, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(d.reward).toFixed(1)).join(' ');
-  let dots = rewardHistory.map((d, i) => '<circle class="chart-dot" cx="' + x(i).toFixed(1) + '" cy="' + y(d.reward).toFixed(1) + '" r="3"/>').join('');
-  let labels = '<text class="chart-label" x="' + pad + '" y="' + (H - 1) + '">' + minV.toFixed(1) + '</text>' +
-               '<text class="chart-label" x="' + pad + '" y="' + (pad + 3) + '">' + maxV.toFixed(1) + '</text>';
-
-  svg.innerHTML = '<path class="chart-line" d="' + pathD + '"/>' + dots + labels;
+/* ── EVENT HANDLERS ──────────────────────────────────────────────── */
+function onGoalSpec(ev) {
+  const el = document.getElementById('curriculum-list');
+  let html = '<div class="goal-item goal-item--objective"><span class="goal-item__icon">◆</span>' + ev.objective + '</div>';
+  if (ev.success_criteria && ev.success_criteria.length) {
+    html += '<div class="goal-section-label">Success Criteria</div>';
+    ev.success_criteria.forEach(c => { html += '<div class="goal-item"><span class="goal-item__icon">✓</span>' + c + '</div>'; });
+  }
+  if (ev.constraints && ev.constraints.length) {
+    html += '<div class="goal-section-label">Constraints</div>';
+    ev.constraints.forEach(c => { html += '<div class="goal-item"><span class="goal-item__icon">✗</span>' + c + '</div>'; });
+  }
+  if (ev.reward_hints && ev.reward_hints.length) {
+    html += '<div class="goal-section-label">Reward Hints</div>';
+    ev.reward_hints.forEach(h => { html += '<div class="goal-item"><span class="goal-item__icon">▸</span>' + h + '</div>'; });
+  }
+  el.innerHTML = html;
+  log('Goal analyzed: ' + ev.objective, 'ok');
 }
 
-function startTraining() {
-  const goal = document.getElementById('goal').value.trim();
+function onRewardFn(ev) {
+  state.rewardVersion++;
+  state.currentRewardCode = ev.code;
+  document.getElementById('re-code-display').textContent = ev.code;
+  document.getElementById('re-version-label').textContent = 'v' + state.rewardVersion;
+  document.getElementById('reward-tag-display').textContent = 'REWARD FN: v' + state.rewardVersion;
+  document.getElementById('sim-state-tag').textContent = 'STATUS: TRAINING';
+  setNavStatus('training', '# TRAINING — REWARD v' + state.rewardVersion, true);
+
+  if (state.rewardVersion > 1) {
+    state.totalRewrites++;
+    document.getElementById('rewrite-counter').textContent = state.totalRewrites;
+    document.getElementById('m-interventions').textContent = state.totalRewrites;
+    document.getElementById('ev-rewrites').textContent = state.totalRewrites;
+  }
+  log('Reward function v' + state.rewardVersion + ' generated', 'info');
+}
+
+function onProgress(ev) {
+  state.totalTimesteps = ev.timestep;
+  const pct = Math.min(100, ev.timestep / TOTAL_TIMESTEPS * 100);
+
+  document.getElementById('step-counter').textContent = fmtNum(ev.timestep);
+  document.getElementById('fps-tag').textContent = 'STEP: ' + fmtNum(ev.timestep);
+  document.getElementById('m-timesteps').textContent = fmtNum(ev.timestep);
+  document.getElementById('ev-timesteps').textContent = fmtNum(ev.timestep);
+
+  document.getElementById('timeline-fill').style.width = pct.toFixed(1) + '%';
+  document.getElementById('timeline-head').style.left = pct.toFixed(1) + '%';
+  document.getElementById('playback-time').textContent = fmtNum(ev.timestep) + ' / 20M';
+
+  if (ev.mean_reward !== undefined) {
+    document.getElementById('m-reward').textContent = ev.mean_reward.toFixed(2);
+
+    // Push every progress tick into the curve and redraw live
+    state.rewardCurve.push({ timestep: ev.timestep, reward: ev.mean_reward });
+    const rewards = state.rewardCurve.map(d => d.reward);
+    drawSparkline(sparkR, rewards);
+    const deltas = rewards.slice(1).map((v, i) => v - rewards[i]);
+    drawSparkline(sparkT, deltas.length ? deltas : [0]);
+
+    const maxR = Math.max(...rewards);
+    document.getElementById('spark-max-label').textContent = 'max ' + maxR.toFixed(2);
+    document.getElementById('spark-t-label').textContent = 'T=' + fmtNum(ev.timestep);
+    document.getElementById('trend-cur').textContent = deltas.length ? deltas[deltas.length - 1].toFixed(2) : '—';
+  }
+}
+
+function onCheckpoint(ev) {
+  state.checkpointCount++;
+  const r = ev.metrics.mean_reward;
+
+  state.totalTimesteps = ev.timestep;
+  if (ev.behavior) state.lastBehavior = ev.behavior;
+
+  // Counters
+  document.getElementById('checkpoint-counter').textContent = state.checkpointCount;
+  document.getElementById('m-checkpoints').textContent = state.checkpointCount;
+  document.getElementById('m-reward').textContent = r.toFixed(2);
+  document.getElementById('m-timesteps').textContent = fmtNum(ev.timestep);
+  document.getElementById('step-counter').textContent = fmtNum(ev.timestep);
+  document.getElementById('fps-tag').textContent = 'STEP: ' + fmtNum(ev.timestep);
+  document.getElementById('ev-timesteps').textContent = fmtNum(ev.timestep);
+
+  // Progress bar
+  const pct = Math.min(100, ev.timestep / TOTAL_TIMESTEPS * 100);
+  document.getElementById('timeline-fill').style.width = pct.toFixed(1) + '%';
+  document.getElementById('timeline-head').style.left = pct.toFixed(1) + '%';
+  document.getElementById('playback-time').textContent = fmtNum(ev.timestep) + ' / 20M';
+
+  // Video/GIF display
+  showMedia(ev.video, ev.video_type);
+
+  // Eval table
+  const mean = rewards.reduce((a, b) => a + b, 0) / rewards.length;
+  const std = Math.sqrt(rewards.reduce((s, v) => s + (v - mean) ** 2, 0) / rewards.length);
+  document.getElementById('ev-mean').textContent = mean.toFixed(3);
+  document.getElementById('ev-std').textContent = std.toFixed(3);
+  document.getElementById('ev-minmax').textContent = Math.min(...rewards).toFixed(1) + ' / ' + Math.max(...rewards).toFixed(1);
+  document.getElementById('ev-rewrites').textContent = String(state.totalRewrites);
+
+  // Reward breakdown from behavior
+  if (ev.behavior) buildRewardBreakdown(ev.behavior);
+
+  // Critic
+  if (ev.critic) {
+    const c = ev.critic;
+    state.criticFeed.unshift({
+      timestep: ev.timestep,
+      status: c.status,
+      reasoning: c.reasoning || '',
+      suggestion: c.suggestion || '',
+    });
+    renderCriticFeed();
+  }
+
+  log('Checkpoint ' + state.checkpointCount + ' @ T=' + fmtNum(ev.timestep) + ' R=' + r.toFixed(2), 'ok');
+}
+
+function onDone() {
+  state.status = 'complete';
+  setNavStatus('done', '# TRAINING COMPLETE', false);
+  document.getElementById('sim-state-tag').textContent = 'STATUS: COMPLETE';
+  log('Training finished', 'ok');
+  setInputEnabled(true);
+  if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
+}
+
+function onError(ev) {
+  state.status = 'error';
+  setNavStatus('error', '# ERROR', false);
+  document.getElementById('sim-state-tag').textContent = 'STATUS: ERROR';
+  log('Server error: ' + (ev.message || 'unknown'), 'err');
+  setInputEnabled(true);
+  if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
+}
+
+/* ── MEDIA DISPLAY ───────────────────────────────────────────────── */
+function showMedia(b64, type) {
+  const layer = document.getElementById('media-layer');
+  if (type === 'gif') {
+    layer.innerHTML = '<img src="data:image/gif;base64,' + b64 + '" />';
+  } else {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: 'video/mp4' });
+    const url = URL.createObjectURL(blob);
+    layer.innerHTML = '<video controls autoplay loop muted playsinline><source src="' + url + '" type="video/mp4"></video>';
+  }
+}
+
+/* ── CRITIC FEED ─────────────────────────────────────────────────── */
+function renderCriticFeed() {
+  const el = document.getElementById('critic-feed-scroll');
+  if (!state.criticFeed.length) {
+    el.innerHTML = '<div class="critic-empty">— no verdicts yet —</div>';
+    return;
+  }
+  el.innerHTML = '';
+  state.criticFeed.forEach(c => {
+    const badgeClass = c.status === 'continue' ? 'converging' : c.status === 'intervene' ? 'intervening' : 'stuck';
+    const badgeText  = c.status === 'continue' ? 'CONVERGING' : c.status === 'intervene' ? 'INTERVENING' : 'STUCK';
+    const card = document.createElement('div');
+    card.className = 'critic-card';
+    card.innerHTML =
+      '<div class="critic-card__head">' +
+        '<span class="critic-ts">T:' + fmtNum(c.timestep) + '</span>' +
+        '<span class="critic-badge critic-badge--' + badgeClass + '">' + badgeText + '</span>' +
+      '</div>' +
+      '<div class="critic-reasoning">' + c.reasoning + '</div>' +
+      (c.suggestion ? '<div class="critic-suggestion">▸ ' + c.suggestion + '</div>' : '');
+    el.appendChild(card);
+  });
+}
+
+/* ── REWARD BREAKDOWN ────────────────────────────────────────────── */
+function buildRewardBreakdown(behavior) {
+  const el = document.getElementById('reward-breakdown');
+  const keys = ['height', 'uprightness', 'forward_velocity', 'energy', 'angular_velocity_mag', 'feet_on_ground', 'posture_error', 'action_smoothness'];
+  el.innerHTML = '';
+  keys.forEach(key => {
+    const data = behavior[key];
+    if (!data) return;
+    const mean = typeof data === 'object' ? data.mean : data;
+    const row = document.createElement('div');
+    row.className = 'reward-bar-row';
+    const pct = Math.min(100, Math.abs(mean) / (Math.abs(mean) + 1) * 100);
+    row.innerHTML =
+      '<div class="reward-bar-header">' +
+        '<span class="label">' + key.replace(/_/g, ' ') + '</span>' +
+        '<span class="value">' + (typeof mean === 'number' ? mean.toFixed(3) : '—') + '</span>' +
+      '</div>' +
+      '<div class="reward-bar-track"><div class="reward-bar-fill" style="width:' + pct.toFixed(0) + '%"></div></div>';
+    el.appendChild(row);
+  });
+}
+
+/* ── STATUS & NAV ────────────────────────────────────────────────── */
+function setNavStatus(mode, text, cursor) {
+  const dot = document.getElementById('status-dot');
+  const label = document.getElementById('status-text');
+  const cur = document.getElementById('status-cursor');
+  dot.className = 'status-dot' + (mode === 'training' ? ' running' : mode === 'error' ? ' error' : mode === 'done' ? ' done' : '');
+  label.className = 'status-text' + (mode === 'error' ? ' error' : mode === 'done' ? ' done' : '');
+  label.textContent = text;
+  cur.className = 'status-cursor' + (cursor ? ' visible' : '');
+}
+
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.nav__tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('reward-engine-view').classList.toggle('active', name === 'reward-engine');
+}
+
+/* ── CANVAS ──────────────────────────────────────────────────────── */
+function setupCanvas() {
+  simCanvas = document.getElementById('sim-canvas');
+  simCtx = simCanvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize', () => { resizeCanvas(); resizeSparklines(); });
+  requestAnimationFrame(function tick() { idleT += 0.008; drawIdle(); requestAnimationFrame(tick); });
+}
+
+function resizeCanvas() {
+  const wrap = document.getElementById('sim-canvas-wrap');
+  simCanvas.width = wrap.clientWidth;
+  simCanvas.height = wrap.clientHeight;
+}
+
+function drawIdle() {
+  if (!simCtx) return;
+  const c = simCtx, w = simCanvas.width, h = simCanvas.height;
+  c.clearRect(0, 0, w, h);
+  c.fillStyle = '#080808';
+  c.fillRect(0, 0, w, h);
+
+  c.strokeStyle = '#111';
+  c.lineWidth = 1;
+  const gs = 40;
+  const ox = (idleT * 20) % gs;
+  for (let x = -ox; x < w + gs; x += gs) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+  for (let y = 0; y < h; y += gs) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+
+  const training = state.status === 'training';
+  c.fillStyle = training ? '#1f1f1f' : '#1e1e1e';
+  c.font = '11px "JetBrains Mono", monospace';
+  c.textAlign = 'center';
+  c.fillText(training ? '— TRAINING IN PROGRESS —' : '— AWAITING TRAINING —', w / 2, h / 2);
+  c.font = '9px "JetBrains Mono", monospace';
+  c.fillStyle = '#181818';
+  c.fillText(training ? 'video preview will appear at next checkpoint' : 'enter a goal and press train', w / 2, h / 2 + 20);
+}
+
+/* ── SPARKLINES ──────────────────────────────────────────────────── */
+function setupSparklines() {
+  sparkR = document.getElementById('spark-reward');
+  sparkT = document.getElementById('spark-trend');
+  resizeSparklines();
+}
+
+function resizeSparklines() {
+  [sparkR, sparkT].forEach(c => {
+    if (!c) return;
+    const w = c.parentElement.clientWidth;
+    c.width = w * (window.devicePixelRatio || 1);
+    c.height = 52 * (window.devicePixelRatio || 1);
+    c.style.width = w + 'px';
+    c.style.height = '52px';
+  });
+}
+
+function drawSparkline(canvas, data) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(0, 0, W, H);
+  if (data.length < 2) return;
+
+  const max = Math.max(...data, 0.001), min = Math.min(...data);
+  const range = max - min || 1;
+  const pad = 4;
+
+  ctx.strokeStyle = '#1f1f1f';
+  ctx.lineWidth = 1;
+  const zeroY = H - pad - ((0 - min) / range) * (H - pad * 2);
+  ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(W, zeroY); ctx.stroke();
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(120,120,120,0.12)');
+  grad.addColorStop(1, 'rgba(120,120,120,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i / (data.length - 1)) * W;
+    const y = H - pad - ((v - min) / range) * (H - pad * 2);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i / (data.length - 1)) * W;
+    const y = H - pad - ((v - min) / range) * (H - pad * 2);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  const lv = data[data.length - 1];
+  const ly = H - pad - ((lv - min) / range) * (H - pad * 2);
+  ctx.fillStyle = '#888';
+  ctx.beginPath(); ctx.arc(W - 2, ly, 2.5, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ── LOG ─────────────────────────────────────────────────────────── */
+function log(msg, type = 'info') {
+  const body = document.getElementById('log-body');
+  const ts = new Date().toTimeString().slice(0, 8);
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = '<span class="ts">' + ts + '</span><span class="msg ' + type + '">' + msg + '</span>';
+  body.appendChild(line);
+  body.scrollTop = body.scrollHeight;
+}
+function clearLog() { document.getElementById('log-body').innerHTML = ''; }
+
+/* ── COMMAND INPUT ───────────────────────────────────────────────── */
+const CMD_SUGGESTIONS = [
+  { text: 'get the robot to stand up and maximize head height' },
+  { text: 'train the robot to walk forward' },
+  { text: 'train the robot to balance on one leg' },
+  { text: 'train the robot to walk in a circle' },
+  { text: 'train the robot to jump' },
+  { text: 'maintain balance while resisting pushes' },
+];
+
+function buildSuggestions(filter) {
+  const container = document.getElementById('cmd-suggestions');
+  [...container.querySelectorAll('.cmd-suggestion')].forEach(el => el.remove());
+  const list = filter
+    ? CMD_SUGGESTIONS.filter(s => s.text.toLowerCase().includes(filter.toLowerCase()))
+    : CMD_SUGGESTIONS;
+  list.slice(0, 4).forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'cmd-suggestion';
+    let display = s.text;
+    if (filter) {
+      const idx = display.toLowerCase().indexOf(filter.toLowerCase());
+      if (idx !== -1) display = display.slice(0, idx) + '<em>' + display.slice(idx, idx + filter.length) + '</em>' + display.slice(idx + filter.length);
+    }
+    row.innerHTML = '<span class="sug-arrow">›</span><span class="sug-text">' + display + '</span>';
+    row.addEventListener('click', () => {
+      document.getElementById('cmd-input').value = s.text;
+      document.getElementById('cmd-input').focus();
+      buildSuggestions('');
+    });
+    container.appendChild(row);
+  });
+}
+
+function setInputEnabled(enabled) {
+  document.getElementById('cmd-input').disabled = !enabled;
+  document.getElementById('cmd-send-btn').disabled = !enabled;
+  document.getElementById('cmd-send-btn').style.opacity = enabled ? '1' : '0.4';
+}
+
+function submitGoal() {
+  const ta = document.getElementById('cmd-input');
+  const goal = ta.value.trim();
   if (!goal) return;
-
-  document.getElementById('startBtn').disabled = true;
-  setStatus('Generating reward function\u2026', 'active');
-  log('Starting training \u2014 goal: <strong>' + goal + '</strong>');
-
-  if (eventSource) eventSource.close();
-  checkpointCount = 0;
-  rewardHistory = [];
-  document.getElementById('gifContainer').innerHTML = '<div class="gif-placeholder">Waiting for first checkpoint\u2026</div>';
-  document.getElementById('mTimestep').textContent = '\u2014';
-  document.getElementById('mReward').textContent = '\u2014';
-  document.getElementById('mCheckpoints').textContent = '0';
-  document.getElementById('critic').innerHTML = '<span class="critic-text">Waiting for first checkpoint\u2026</span>';
-  document.getElementById('goalSpec').innerHTML = '<span class="critic-text">Waiting for goal analysis\u2026</span>';
-  document.getElementById('chart').innerHTML = '';
-  document.getElementById('progressBar').style.width = '0%';
-  document.getElementById('progressLabel').textContent = '0%';
-
-  eventSource = new EventSource('/train?goal=' + encodeURIComponent(goal));
-
-  eventSource.onmessage = function(e) {
-    const data = JSON.parse(e.data);
-
-    if (data.type === 'goal_spec') {
-      setStatus('Generating reward function\u2026', 'active');
-      const s = data;
-      let html = '<p class="critic-text" style="color:#8b5cf6;font-weight:700;margin-bottom:0.4rem">' + s.objective + '</p>';
-      if (s.success_criteria && s.success_criteria.length) {
-        html += '<p class="metric-label" style="margin-top:0.6rem">Success criteria</p>';
-        html += s.success_criteria.map(c => '<p class="critic-text" style="margin-left:0.75rem">\u2713 ' + c + '</p>').join('');
-      }
-      if (s.constraints && s.constraints.length) {
-        html += '<p class="metric-label" style="margin-top:0.6rem">Constraints</p>';
-        html += s.constraints.map(c => '<p class="critic-text" style="margin-left:0.75rem">\u2717 ' + c + '</p>').join('');
-      }
-      if (s.reward_hints && s.reward_hints.length) {
-        html += '<p class="metric-label" style="margin-top:0.6rem">Reward shaping hints</p>';
-        html += s.reward_hints.map(h => '<p class="critic-text critic-suggestion" style="margin-left:0.75rem">\u25B6 ' + h + '</p>').join('');
-      }
-      document.getElementById('goalSpec').innerHTML = html;
-      log('Goal analysed: ' + s.objective);
-    }
-
-    else if (data.type === 'progress') {
-      const ts = data.timestep;
-      const total = 500000;
-      const pct = Math.min(100, (ts / total * 100)).toFixed(1);
-      document.getElementById('mTimestep').textContent = ts.toLocaleString();
-      document.getElementById('progressBar').style.width = pct + '%';
-      document.getElementById('progressLabel').textContent = pct + '%';
-    }
-
-    else if (data.type === 'reward_fn') {
-      document.getElementById('rewardCode').textContent = data.code;
-      setStatus('Training in progress\u2026', 'active');
-      log('Reward function generated');
-    }
-
-    else if (data.type === 'checkpoint') {
-      checkpointCount++;
-      const reward = data.metrics.mean_reward;
-      document.getElementById('mTimestep').textContent = data.timestep.toLocaleString();
-      document.getElementById('mReward').textContent = reward.toFixed(2);
-      document.getElementById('mCheckpoints').textContent = checkpointCount;
-
-      rewardHistory.push({ step: data.timestep, reward: reward });
-      drawChart();
-
-      const isGif = data.video_type === 'gif';
-      if (isGif) {
-        document.getElementById('gifContainer').innerHTML =
-          '<img src="data:image/gif;base64,' + data.video + '" style="max-width:100%;border-radius:8px;border:1px solid #2a2a3a" />';
-      } else {
-        const vidBytes = Uint8Array.from(atob(data.video), c => c.charCodeAt(0));
-        const vidBlob = new Blob([vidBytes], {type: 'video/mp4'});
-        const vidUrl = URL.createObjectURL(vidBlob);
-        document.getElementById('gifContainer').innerHTML =
-          '<video controls autoplay loop muted playsinline style="max-width:100%;border-radius:8px;border:1px solid #2a2a3a">' +
-          '<source src="' + vidUrl + '" type="video/mp4"></video>';
-      }
-
-      if (data.critic) {
-        const c = data.critic;
-        const cls = c.status === 'continue' ? 'badge-continue' :
-                    c.status === 'intervene' ? 'badge-intervene' : 'badge-stuck';
-        let html = '<span class="critic-badge ' + cls + '">' + c.status.toUpperCase() + '</span>';
-        html += '<p class="critic-text">' + c.reasoning + '</p>';
-        if (c.suggestion) html += '<p class="critic-text critic-suggestion">\u25B6 ' + c.suggestion + '</p>';
-        document.getElementById('critic').innerHTML = html;
-      }
-
-      log('Checkpoint ' + checkpointCount + ' @ step ' + data.timestep + ' \u2014 reward: ' + reward.toFixed(2));
-    }
-
-    else if (data.type === 'done') {
-      setStatus('Training complete', 'done');
-      log('Training finished');
-      document.getElementById('startBtn').disabled = false;
-      eventSource.close();
-    }
-
-    else if (data.type === 'error') {
-      setStatus('Server error', 'error');
-      log('<strong style="color:#fca5a5">Error:</strong> ' + data.message);
-      document.getElementById('startBtn').disabled = false;
-      eventSource.close();
-    }
-  };
-
-  eventSource.onerror = function() {
-    setStatus('Connection lost', 'error');
-    log('SSE connection error');
-    document.getElementById('startBtn').disabled = false;
-    eventSource.close();
-  };
+  if (state.status === 'training') { log('Training in progress — wait or reload', 'warn'); return; }
+  ta.value = '';
+  buildSuggestions('');
+  setInputEnabled(false);
+  connectSSE(goal);
 }
 
-document.getElementById('goal').addEventListener('keydown', function(e) {
-  if (e.key === 'Enter') startTraining();
+/* ── EXPORT ──────────────────────────────────────────────────────── */
+function exportJSON() {
+  const blob = new Blob([JSON.stringify({
+    goal: state.goal, status: state.status,
+    totalTimesteps: state.totalTimesteps, totalRewrites: state.totalRewrites,
+    rewardCurve: state.rewardCurve, criticFeed: state.criticFeed,
+  }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'simeval_' + Date.now() + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  log('Exported JSON report', 'ok');
+}
+
+function exportCSV() {
+  let csv = 'timestep,mean_reward\n';
+  state.rewardCurve.forEach(d => { csv += d.timestep + ',' + d.reward + '\n'; });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'simeval_' + Date.now() + '.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+  log('Exported CSV metrics', 'ok');
+}
+
+/* ── UTILS ───────────────────────────────────────────────────────── */
+function fmtNum(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return String(n);
+}
+
+/* ── INIT ────────────────────────────────────────────────────────── */
+window.addEventListener('load', () => {
+  setupCanvas();
+  setupSparklines();
+
+  const ta = document.getElementById('cmd-input');
+  const sendBtn = document.getElementById('cmd-send-btn');
+  ta.value = CMD_SUGGESTIONS[0].text;
+  buildSuggestions('');
+  ta.addEventListener('input', () => buildSuggestions(ta.value.trim()));
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitGoal(); } });
+  sendBtn.addEventListener('click', submitGoal);
+
+  log('AutoRL initialized', 'ok');
+  log('Backend at http://localhost:8000', 'info');
+  log('Enter a goal to begin autonomous training', 'info');
+
+  const ph = Array.from({ length: 40 }, (_, i) => Math.sin(i / 6) * 0.3 + 0.5);
+  drawSparkline(sparkR, ph);
+  drawSparkline(sparkT, ph.map((v, i) => v - ph[Math.max(0, i - 1)]));
 });
 </script>
 </body>

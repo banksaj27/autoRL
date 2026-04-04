@@ -17,10 +17,12 @@ from envs.walker import PyBulletWalkerEnv
 
 
 class EpisodeRecordCallback(BaseCallback):
-    CHECKPOINT_INTERVAL = 10_000
+    CHECKPOINT_INTERVAL = 100_000
+    PROGRESS_INTERVAL = 2_000
     BEHAVIOR_KEYS = [
         "x_position", "forward_velocity", "lateral_velocity",
         "height", "uprightness", "energy", "angular_velocity_mag",
+        "feet_on_ground", "action_smoothness", "symmetry_error", "posture_error",
     ]
 
     def __init__(self, queue: asyncio.Queue, loop: asyncio.AbstractEventLoop, verbose=0):
@@ -29,45 +31,59 @@ class EpisodeRecordCallback(BaseCallback):
         self.loop = loop
         self.continue_event = threading.Event()
         self._stop = False
+        self.new_env = None
         self._step_infos: list[dict] = []
-        self._episode_lengths: deque = deque(maxlen=20)
+        self._episode_lengths: deque = deque(maxlen=50)
+        # Track episode returns ourselves (no Monitor wrapper)
+        self._episode_returns: deque = deque(maxlen=50)
+        self._current_ep_return = 0.0
+        self._current_ep_len = 0
 
     def request_stop(self):
         self._stop = True
         self.continue_event.set()
-
-    PROGRESS_INTERVAL = 500
 
     def _on_step(self) -> bool:
         if self._stop:
             return False
 
         if self.num_timesteps % self.PROGRESS_INTERVAL == 0:
+            mean_r = float(np.mean(list(self._episode_returns))) if self._episode_returns else 0.0
             asyncio.run_coroutine_threadsafe(
-                self.queue.put({"type": "progress", "timestep": int(self.num_timesteps)}),
+                self.queue.put({
+                    "type": "progress",
+                    "timestep": int(self.num_timesteps),
+                    "mean_reward": round(mean_r, 2),
+                }),
                 self.loop,
             )
 
+        # Track episode returns from the raw (un-normalized) rewards
+        rewards = self.locals.get("rewards", [])
         infos = self.locals.get("infos", [])
+        dones = self.locals.get("dones", [])
+
         for info in infos:
             self._step_infos.append(
                 {k: info[k] for k in self.BEHAVIOR_KEYS if k in info}
             )
 
-        dones = self.locals.get("dones", [])
-        for i, done in enumerate(dones):
-            if done and "step" in infos[i]:
-                self._episode_lengths.append(infos[i]["step"])
+        for i in range(len(dones)):
+            if i < len(rewards):
+                self._current_ep_return += float(rewards[i])
+            self._current_ep_len += 1
+            if dones[i]:
+                self._episode_returns.append(self._current_ep_return)
+                self._episode_lengths.append(self._current_ep_len)
+                self._current_ep_return = 0.0
+                self._current_ep_len = 0
 
         if self.num_timesteps > 0 and self.num_timesteps % self.CHECKPOINT_INTERVAL == 0:
             video_b64, video_type, critic_frames = self._record_episode()
             behavior = self._aggregate_behavior()
             self._step_infos.clear()
 
-            mean_reward = 0.0
-            if self.model.ep_info_buffer and len(self.model.ep_info_buffer) > 0:
-                rewards = [ep["r"] for ep in self.model.ep_info_buffer]
-                mean_reward = float(np.mean(rewards[-10:]))
+            mean_reward = float(np.mean(list(self._episode_returns))) if self._episode_returns else 0.0
 
             event = {
                 "type": "checkpoint",
@@ -75,7 +91,7 @@ class EpisodeRecordCallback(BaseCallback):
                 "video": video_b64,
                 "video_type": video_type,
                 "critic_frames": critic_frames,
-                "metrics": {"mean_reward": mean_reward},
+                "metrics": {"mean_reward": round(mean_reward, 2)},
                 "behavior": behavior,
             }
 
@@ -85,6 +101,11 @@ class EpisodeRecordCallback(BaseCallback):
 
             if self._stop:
                 return False
+
+            if self.new_env is not None:
+                self.model.set_env(self.new_env)
+                self.new_env = None
+                print("[callback] env hot-swapped with new reward function")
 
         return True
 
@@ -106,17 +127,19 @@ class EpisodeRecordCallback(BaseCallback):
             result["episode_length"] = {
                 "mean": round(float(np.mean(list(self._episode_lengths))), 1),
             }
+        if self._episode_returns:
+            result["episode_return"] = {
+                "mean": round(float(np.mean(list(self._episode_returns))), 2),
+                "max": round(float(np.max(list(self._episode_returns))), 2),
+            }
         return result
 
     def _record_episode(self) -> tuple[str, str, list[str]]:
-        """Record one episode. Stops early if:
-        - the robot falls (terminated)
-        - 30 seconds of footage captured (MAX_FRAMES)
-        - the robot stops moving for 3 seconds (IDLE_FRAMES)"""
+        """Record one episode for video + critic frames."""
 
         FPS = 30
-        MAX_FRAMES = 900     # 30s max
-        IDLE_FRAMES = 90     # 3s of no movement → cut
+        MAX_FRAMES = 900
+        IDLE_FRAMES = 90
         MOVE_THRESHOLD = 0.02
 
         vec_norm: VecNormalize = self.model.get_env()
@@ -138,7 +161,6 @@ class EpisodeRecordCallback(BaseCallback):
                 if frame is not None:
                     frames.append(frame)
 
-                # Detect idle: compare current obs to previous
                 if prev_obs is not None:
                     delta = float(np.max(np.abs(raw_obs[:13] - prev_obs[:13])))
                     if delta < MOVE_THRESHOLD:
@@ -160,7 +182,6 @@ class EpisodeRecordCallback(BaseCallback):
         if not frames:
             frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
 
-        # ── Encode MP4 to a temp file ─────────────────────────────────────────
         video_type = "mp4"
         tmp_path = tempfile.mktemp(suffix=".mp4")
         try:
@@ -186,17 +207,20 @@ class EpisodeRecordCallback(BaseCallback):
             if os.path.exists(tmp_path):
                 os.unlink(tmp_path)
 
-        # ── JPEG frames for the critic ────────────────────────────────────────
-        n = 5
+        n = 10
         total = len(frames)
         indices = sorted({int(round(i * (total - 1) / max(n - 1, 1))) for i in range(n)})
         critic_frames = []
-        for idx in indices:
+        for rank, idx in enumerate(indices):
             img = PILImage.fromarray(frames[idx]).resize((240, 180), PILImage.BILINEAR)
             jbuf = io.BytesIO()
             img.save(jbuf, format="JPEG", quality=55)
             jbuf.seek(0)
-            critic_frames.append(base64.b64encode(jbuf.read()).decode("utf-8"))
+            timestamp = idx / FPS
+            critic_frames.append({
+                "label": f"Frame {rank + 1}/{len(indices)} — t={timestamp:.1f}s (frame {idx}/{total})",
+                "data": base64.b64encode(jbuf.read()).decode("utf-8"),
+            })
 
         return video_b64, video_type, critic_frames
 
@@ -206,7 +230,7 @@ def make_normalized_env(raw_env):
     return VecNormalize(vec_env, norm_obs=True, norm_reward=True, clip_obs=10.0, clip_reward=10.0)
 
 
-def run_training(norm_env, queue, loop, callback, total_timesteps=500_000):
+def run_training(norm_env, queue, loop, callback, total_timesteps=20_000_000):
     model = PPO(
         "MlpPolicy",
         norm_env,
