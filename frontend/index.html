@@ -111,7 +111,31 @@
   .log-entry { padding: 0.15rem 0; border-bottom: 1px solid #111; }
   .log-time { color: #333; margin-right: 0.5rem; }
 
-  @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+  .goal-spec-panel { margin-bottom: 1.5rem; }
+  .goal-spec-objective {
+    font-size: 0.95rem; color: #c4b5fd; margin-bottom: 1rem;
+    padding: 0.75rem 1rem; background: #1a1228; border-radius: 8px;
+    border-left: 3px solid #8b5cf6; line-height: 1.5;
+  }
+  .goal-spec-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+  }
+  .spec-section h3 {
+    font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em;
+    color: #444; margin-bottom: 0.5rem;
+  }
+  .spec-list { list-style: none; }
+  .spec-list li {
+    font-size: 0.78rem; color: #888; padding: 0.25rem 0;
+    border-bottom: 1px solid #111; line-height: 1.4;
+  }
+  .spec-list li::before { content: "›"; color: #8b5cf6; margin-right: 0.4rem; }
+  .spec-list li:last-child { border-bottom: none; }
+
+  @media (max-width: 768px) {
+    .grid { grid-template-columns: 1fr; }
+    .goal-spec-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -127,6 +151,28 @@
   <div class="status-bar">
     <span class="status-dot" id="statusDot"></span>
     <span id="statusText">Ready</span>
+    <span id="phaseTag" style="margin-left:auto;font-size:0.7rem;color:#444;display:none;">
+      PHASE <span id="phaseNum">1</span>
+    </span>
+  </div>
+
+  <div class="panel goal-spec-panel" id="goalSpecPanel" style="display:none;">
+    <h2>Goal Understanding</h2>
+    <div class="goal-spec-objective" id="specObjective"></div>
+    <div class="goal-spec-grid">
+      <div class="spec-section">
+        <h3>Success Criteria</h3>
+        <ul class="spec-list" id="specSuccess"></ul>
+      </div>
+      <div class="spec-section">
+        <h3>Constraints</h3>
+        <ul class="spec-list" id="specConstraints"></ul>
+      </div>
+      <div class="spec-section">
+        <h3>Reward Signals</h3>
+        <ul class="spec-list" id="specRewards"></ul>
+      </div>
+    </div>
   </div>
 
   <div class="grid">
@@ -147,6 +193,22 @@
         <div class="metric-row">
           <span class="metric-label">Mean Reward</span>
           <span class="metric-value" id="mReward">&mdash;</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Fwd Velocity</span>
+          <span class="metric-value" id="mFwdVel">&mdash;</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Height</span>
+          <span class="metric-value" id="mHeight">&mdash;</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Uprightness</span>
+          <span class="metric-value" id="mUpright">&mdash;</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Ep Length</span>
+          <span class="metric-value" id="mEpLen">&mdash;</span>
         </div>
         <div class="metric-row">
           <span class="metric-label">Checkpoints</span>
@@ -218,7 +280,7 @@ function startTraining() {
   if (!goal) return;
 
   document.getElementById('startBtn').disabled = true;
-  setStatus('Generating reward function\u2026', 'active');
+  setStatus('Analyzing goal\u2026', 'active');
   log('Starting training \u2014 goal: <strong>' + goal + '</strong>');
 
   if (eventSource) eventSource.close();
@@ -230,13 +292,44 @@ function startTraining() {
   document.getElementById('mCheckpoints').textContent = '0';
   document.getElementById('critic').innerHTML = '<span class="critic-text">Waiting for first checkpoint\u2026</span>';
   document.getElementById('chart').innerHTML = '';
+  document.getElementById('goalSpecPanel').style.display = 'none';
+  document.getElementById('phaseTag').style.display = 'none';
+  document.getElementById('phaseNum').textContent = '1';
 
   eventSource = new EventSource('/train?goal=' + encodeURIComponent(goal));
 
   eventSource.onmessage = function(e) {
     const data = JSON.parse(e.data);
 
-    if (data.type === 'reward_fn') {
+    if (data.type === 'phase') {
+      document.getElementById('phaseNum').textContent = data.phase;
+      document.getElementById('phaseTag').style.display = 'block';
+      if (data.phase > 1) {
+        setStatus('Restarting training \u2014 phase ' + data.phase + '\u2026', 'active');
+        log('<strong style="color:#fbbf24">\u21BA Phase ' + data.phase + ' \u2014 fresh policy, new reward function</strong>');
+        // Reset chart per-phase to make progress visible
+        rewardHistory = [];
+        drawChart();
+      }
+    }
+
+    else if (data.type === 'goal_spec') {
+      document.getElementById('specObjective').textContent = data.objective;
+
+      function renderList(id, items) {
+        document.getElementById(id).innerHTML =
+          items.map(s => '<li>' + s + '</li>').join('');
+      }
+      renderList('specSuccess', data.success_criteria);
+      renderList('specConstraints', data.constraints);
+      renderList('specRewards', data.reward_components);
+
+      document.getElementById('goalSpecPanel').style.display = 'block';
+      setStatus('Generating reward function\u2026', 'active');
+      log('Goal analyzed \u2014 ' + data.objective);
+    }
+
+    else if (data.type === 'reward_fn') {
       document.getElementById('rewardCode').textContent = data.code;
       setStatus('Training in progress\u2026', 'active');
       log('Reward function generated');
@@ -248,6 +341,14 @@ function startTraining() {
       document.getElementById('mTimestep').textContent = data.timestep.toLocaleString();
       document.getElementById('mReward').textContent = reward.toFixed(2);
       document.getElementById('mCheckpoints').textContent = checkpointCount;
+
+      const b = data.behavior || {};
+      function bval(key) { return b[key] ? b[key].mean.toFixed(3) : '\u2014'; }
+      document.getElementById('mFwdVel').textContent = bval('forward_velocity');
+      document.getElementById('mHeight').textContent = bval('height');
+      document.getElementById('mUpright').textContent = bval('uprightness');
+      document.getElementById('mEpLen').textContent =
+        b.episode_length ? b.episode_length.mean.toFixed(0) : '\u2014';
 
       rewardHistory.push({ step: data.timestep, reward: reward });
       drawChart();
@@ -265,7 +366,11 @@ function startTraining() {
         document.getElementById('critic').innerHTML = html;
       }
 
-      log('Checkpoint ' + checkpointCount + ' @ step ' + data.timestep + ' \u2014 reward: ' + reward.toFixed(2));
+      let logMsg = 'Checkpoint ' + checkpointCount + ' @ step ' + data.timestep +
+        ' \u2014 reward: ' + reward.toFixed(2);
+      if (b.forward_velocity) logMsg += ' | fwd_vel: ' + b.forward_velocity.mean.toFixed(3);
+      if (b.height) logMsg += ' | height: ' + b.height.mean.toFixed(2);
+      log(logMsg);
     }
 
     else if (data.type === 'done') {

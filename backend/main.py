@@ -24,6 +24,7 @@ app.add_middleware(
 )
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+MAX_PHASES = 3
 
 
 @app.get("/")
@@ -34,104 +35,109 @@ async def index():
 @app.get("/train")
 async def train(goal: str):
     async def event_stream():
-        # ── Step 1: parse the goal into a structured spec ──────────────────
-        spec = await asyncio.to_thread(analyze_goal, goal)
-        yield f"data: {json.dumps({'type': 'goal_spec', **spec.to_dict()})}\n\n"
+        current_callback: EpisodeRecordCallback | None = None
 
-        reward_fn_history: list[dict] = []
-        metrics_history: list[dict] = []
-        phase = 0
+        try:
+            # ── Step 1: parse the goal into a structured spec ──────────────
+            spec = await asyncio.to_thread(analyze_goal, goal)
+            yield f"data: {json.dumps({'type': 'goal_spec', **spec.to_dict()})}\n\n"
 
-        # ── Generate the first reward function ─────────────────────────────
-        current_code = await asyncio.to_thread(generate_reward_function, spec)
-        yield f"data: {json.dumps({'type': 'reward_fn', 'code': current_code})}\n\n"
+            reward_fn_history: list[dict] = []
+            metrics_history: list[dict] = []
+            phase = 0
 
-        # ── Outer loop: one iteration = one training phase ─────────────────
-        # Each phase starts a fresh PPO model from scratch. The critic can
-        # trigger a restart at any checkpoint, which stops the current thread,
-        # generates a new reward function, and begins a new phase.
-        while True:
-            phase += 1
-            yield f"data: {json.dumps({'type': 'phase', 'phase': phase})}\n\n"
+            # ── Generate the first reward function ─────────────────────────
+            current_code = await asyncio.to_thread(generate_reward_function, spec)
+            yield f"data: {json.dumps({'type': 'reward_fn', 'code': current_code})}\n\n"
 
-            reward_fn = parse_reward_function(current_code)
-            raw_env = CustomRewardWrapper(PyBulletWalkerEnv(), reward_fn)
-            norm_env = make_normalized_env(raw_env)
+            # ── Outer loop: one iteration = one training phase ─────────────
+            while phase < MAX_PHASES:
+                phase += 1
+                yield f"data: {json.dumps({'type': 'phase', 'phase': phase, 'max_phases': MAX_PHASES})}\n\n"
 
-            loop = asyncio.get_running_loop()
-            queue: asyncio.Queue = asyncio.Queue()
-            callback = EpisodeRecordCallback(queue, loop)
+                reward_fn = parse_reward_function(current_code)
+                raw_env = CustomRewardWrapper(PyBulletWalkerEnv(), reward_fn)
+                norm_env = make_normalized_env(raw_env)
 
-            thread = threading.Thread(
-                target=run_training,
-                args=(norm_env, queue, loop, callback),
-                daemon=True,
-            )
-            thread.start()
+                loop = asyncio.get_running_loop()
+                queue: asyncio.Queue = asyncio.Queue()
+                current_callback = EpisodeRecordCallback(queue, loop)
 
-            restarting = False
+                thread = threading.Thread(
+                    target=run_training,
+                    args=(norm_env, queue, loop, current_callback),
+                    daemon=True,
+                )
+                thread.start()
 
-            # ── Inner loop: drain checkpoint events for this phase ──────────
-            while True:
-                event = await queue.get()
+                restarting = False
 
-                if event["type"] == "done":
+                # ── Inner loop: drain checkpoint events for this phase ──────
+                while True:
+                    event = await queue.get()
+
+                    if event["type"] == "done":
+                        break
+
+                    checkpoint_entry = {
+                        "timestep": event["timestep"],
+                        "phase": phase,
+                        "mean_reward": event["metrics"]["mean_reward"],
+                    }
+                    if "behavior" in event:
+                        checkpoint_entry["behavior"] = event["behavior"]
+                    metrics_history.append(checkpoint_entry)
+
+                    event["phase"] = phase
+                    critic_response = await asyncio.to_thread(
+                        evaluate_checkpoint, spec, metrics_history
+                    )
+                    event["critic"] = critic_response
+
+                    yield f"data: {json.dumps(event)}\n\n"
+
+                    if critic_response.get("status") in ("intervene", "stuck"):
+                        reward_fn_history.append({
+                            "code": current_code,
+                            "failure_reason": (
+                                f"{critic_response.get('reasoning', '')} "
+                                f"Suggestion: {critic_response.get('suggestion', '')}"
+                            ),
+                        })
+
+                        current_callback.request_stop()
+
+                        while True:
+                            e = await queue.get()
+                            if e["type"] == "done":
+                                break
+
+                        await asyncio.to_thread(thread.join, 10)
+                        current_callback = None
+
+                        if phase < MAX_PHASES:
+                            current_code = await asyncio.to_thread(
+                                generate_reward_function, spec, reward_fn_history
+                            )
+                            yield f"data: {json.dumps({'type': 'reward_fn', 'code': current_code})}\n\n"
+                            restarting = True
+
+                        break  # exit inner loop
+
+                    current_callback.continue_event.set()
+
+                if not restarting:
                     break
 
-                checkpoint_entry = {
-                    "timestep": event["timestep"],
-                    "phase": phase,
-                    "mean_reward": event["metrics"]["mean_reward"],
-                }
-                if "behavior" in event:
-                    checkpoint_entry["behavior"] = event["behavior"]
-                metrics_history.append(checkpoint_entry)
+            if phase >= MAX_PHASES:
+                yield f"data: {json.dumps({'type': 'max_phases', 'phases': phase})}\n\n"
 
-                event["phase"] = phase
-                critic_response = await asyncio.to_thread(
-                    evaluate_checkpoint, spec, metrics_history
-                )
-                event["critic"] = critic_response
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
 
-                # Always stream the checkpoint so the frontend updates before we pause
-                yield f"data: {json.dumps(event)}\n\n"
-
-                if critic_response.get("status") in ("intervene", "stuck"):
-                    # Record why this reward function failed
-                    reward_fn_history.append({
-                        "code": current_code,
-                        "failure_reason": (
-                            f"{critic_response.get('reasoning', '')} "
-                            f"Suggestion: {critic_response.get('suggestion', '')}"
-                        ),
-                    })
-
-                    # Stop the training thread cleanly (wakes continue_event)
-                    callback.request_stop()
-
-                    # Drain remaining events until the thread confirms it's done
-                    while True:
-                        e = await queue.get()
-                        if e["type"] == "done":
-                            break
-
-                    await asyncio.to_thread(thread.join, 10)
-
-                    # Generate new reward function informed by the full failure history
-                    current_code = await asyncio.to_thread(
-                        generate_reward_function, spec, reward_fn_history
-                    )
-                    yield f"data: {json.dumps({'type': 'reward_fn', 'code': current_code})}\n\n"
-
-                    restarting = True
-                    break  # exit inner loop → outer loop starts new phase
-
-                # Critic said "continue" — let training resume
-                callback.continue_event.set()
-
-            if not restarting:
-                break  # training finished naturally
-
-        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+        except (GeneratorExit, asyncio.CancelledError):
+            pass
+        finally:
+            if current_callback is not None:
+                current_callback.request_stop()
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
