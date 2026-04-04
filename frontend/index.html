@@ -298,8 +298,12 @@ function startTraining() {
       rewardHistory.push({ step: data.timestep, reward: reward });
       drawChart();
 
+      const vidBytes = Uint8Array.from(atob(data.video), c => c.charCodeAt(0));
+      const vidBlob = new Blob([vidBytes], {type: 'video/mp4'});
+      const vidUrl = URL.createObjectURL(vidBlob);
       document.getElementById('gifContainer').innerHTML =
-        '<img src="data:image/gif;base64,' + data.video + '" alt="Episode recording" style="max-width:100%;border-radius:8px;border:1px solid #2a2a3a" />';
+        '<video autoplay loop muted playsinline style="max-width:100%;border-radius:8px;border:1px solid #2a2a3a">' +
+        '<source src="' + vidUrl + '" type="video/mp4"></video>';
 
       if (data.critic) {
         const c = data.critic;

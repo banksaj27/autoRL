@@ -1,6 +1,8 @@
 import asyncio
 import base64
 import io
+import os
+import tempfile
 import threading
 from collections import deque
 
@@ -128,7 +130,7 @@ class EpisodeRecordCallback(BaseCallback):
         """
         vec_norm: VecNormalize = self.model.get_env()
         render_env = PyBulletWalkerEnv(render_mode="rgb_array")
-        RECORD_STEPS = 600   # always record this many steps regardless of falls
+        RECORD_STEPS = 600  # fixed window; resets on fall so we see multiple attempts
         try:
             raw_obs, _ = render_env.reset()
             frames = []
@@ -136,28 +138,29 @@ class EpisodeRecordCallback(BaseCallback):
                 norm_obs = vec_norm.normalize_obs(raw_obs[np.newaxis])
                 action, _ = self.model.predict(norm_obs, deterministic=True)
                 raw_obs, _, terminated, truncated, _ = render_env.step(action[0])
-                # Capture every 3rd frame to keep GIF compact
-                if step % 3 == 0:
-                    frame = render_env.render()
-                    if frame is not None:
-                        frames.append(frame)
-                # Reset on fall so we see multiple attempts in one GIF
+                frame = render_env.render()
+                if frame is not None:
+                    frames.append(frame)
                 if terminated or truncated:
                     raw_obs, _ = render_env.reset()
         finally:
             render_env.close()
 
         if not frames:
-            frames = [np.zeros((180, 240, 3), dtype=np.uint8)]
+            frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
 
-        # Half resolution for smaller file
-        small_frames = [f[::2, ::2] for f in frames]
-
-        # ── GIF for frontend ─────────────────────────────────────────────────
-        buf = io.BytesIO()
-        imageio.mimwrite(buf, small_frames, format="GIF", duration=66, loop=0)
-        buf.seek(0)
-        mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
+        # ── MP4 via imageio-ffmpeg ────────────────────────────────────────────
+        tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
+        tmp.close()
+        try:
+            imageio.mimwrite(
+                tmp.name, frames, fps=30,
+                output_params=["-pix_fmt", "yuv420p", "-crf", "28"],
+            )
+            with open(tmp.name, "rb") as f:
+                mp4_b64 = base64.b64encode(f.read()).decode("utf-8")
+        finally:
+            os.unlink(tmp.name)
 
         # ── JPEG frames for critic (sampled from raw numpy arrays) ───────────
         # 5 frames at quality=55, half-resolution → well under 500 KB total

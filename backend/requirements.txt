@@ -6,5 +6,6 @@ anthropic
 fastapi
 uvicorn[standard]
 imageio
+imageio-ffmpeg
 pillow
 numpy
