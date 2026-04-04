@@ -8,6 +8,7 @@ from collections import deque
 
 import imageio
 import numpy as np
+from PIL import Image as PILImage
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
@@ -16,34 +17,22 @@ from envs.walker import PyBulletWalkerEnv
 
 
 class EpisodeRecordCallback(BaseCallback):
-    """Records a GIF every N timesteps, collects rich behavioral metrics,
-    and pauses for the critic before resuming. Supports clean stop requests
-    so the training thread can be terminated and restarted with a fresh policy."""
-
     CHECKPOINT_INTERVAL = 10_000
     BEHAVIOR_KEYS = [
         "x_position", "forward_velocity", "lateral_velocity",
         "height", "uprightness", "energy", "angular_velocity_mag",
     ]
 
-    def __init__(
-        self,
-        queue: asyncio.Queue,
-        loop: asyncio.AbstractEventLoop,
-        verbose=0,
-    ):
+    def __init__(self, queue: asyncio.Queue, loop: asyncio.AbstractEventLoop, verbose=0):
         super().__init__(verbose)
         self.queue = queue
         self.loop = loop
         self.continue_event = threading.Event()
         self._stop = False
-
         self._step_infos: list[dict] = []
         self._episode_lengths: deque = deque(maxlen=20)
 
     def request_stop(self):
-        """Signal the training thread to stop. Wakes continue_event so the
-        thread exits cleanly even if it's blocked waiting for the critic."""
         self._stop = True
         self.continue_event.set()
 
@@ -53,7 +42,6 @@ class EpisodeRecordCallback(BaseCallback):
         if self._stop:
             return False
 
-        # Non-blocking live timestep ticker for the frontend
         if self.num_timesteps % self.PROGRESS_INTERVAL == 0:
             asyncio.run_coroutine_threadsafe(
                 self.queue.put({"type": "progress", "timestep": int(self.num_timesteps)}),
@@ -121,21 +109,20 @@ class EpisodeRecordCallback(BaseCallback):
         return result
 
     def _record_episode(self) -> tuple[str, str, list[str]]:
-        """Roll out one deterministic episode.
+        """Record the agent for 1500 env steps at full 480x360 resolution.
+        On termination, auto-reset and keep recording so the video always
+        shows ~50 seconds of footage (1500 frames at 30fps)."""
 
-        Returns:
-            video_b64: base64-encoded video (MP4 or GIF) for frontend display
-            video_type: "mp4" or "gif"
-            critic_frames: list of base64 JPEG strings sampled evenly across
-                           the episode for the critic
-        """
+        RECORD_STEPS = 1500
+        FPS = 30
+
         vec_norm: VecNormalize = self.model.get_env()
         render_env = PyBulletWalkerEnv(render_mode="rgb_array")
-        RECORD_STEPS = 600  # fixed window; resets on fall so we see multiple attempts
+
+        frames = []
         try:
             raw_obs, _ = render_env.reset()
-            frames = []
-            for step in range(RECORD_STEPS):
+            for _ in range(RECORD_STEPS):
                 norm_obs = vec_norm.normalize_obs(raw_obs[np.newaxis])
                 action, _ = self.model.predict(norm_obs, deterministic=True)
                 raw_obs, _, terminated, truncated, _ = render_env.step(action[0])
@@ -147,42 +134,38 @@ class EpisodeRecordCallback(BaseCallback):
         finally:
             render_env.close()
 
+        print(f"[record] captured {len(frames)} frames for {len(frames)/FPS:.1f}s video")
+
         if not frames:
-            frames = [np.zeros((176, 240, 3), dtype=np.uint8)]
+            frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
 
-        # Downsample to 240x176 (divisible by 16) for fast encoding + small file
-        from PIL import Image as PILImage
-        small_frames = []
-        for f in frames:
-            img = PILImage.fromarray(f).resize((240, 176), PILImage.BILINEAR)
-            small_frames.append(np.array(img))
-
-        # ── MP4 via imageio-ffmpeg ────────────────────────────────────────────
-        tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
-        tmp.close()
+        # ── Encode MP4 to a temp file ─────────────────────────────────────────
         video_type = "mp4"
+        tmp_path = tempfile.mktemp(suffix=".mp4")
         try:
-            imageio.mimwrite(
-                tmp.name, small_frames, fps=30,
-                macro_block_size=1, quality=4,
-            )
-            with open(tmp.name, "rb") as f:
-                mp4_b64 = base64.b64encode(f.read()).decode("utf-8")
-        except Exception as exc:
-            print(f"[record] MP4 failed ({exc}), falling back to GIF")
-            video_type = "gif"
-            gif_frames = small_frames[::3]  # every 3rd frame for GIF
-            buf = io.BytesIO()
-            imageio.mimwrite(buf, gif_frames, format="GIF", duration=100, loop=0)
-            buf.seek(0)
-            mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
-        finally:
-            if os.path.exists(tmp.name):
-                os.unlink(tmp.name)
+            writer = imageio.get_writer(tmp_path, fps=FPS, quality=5, macro_block_size=1)
+            for f in frames:
+                writer.append_data(f)
+            writer.close()
 
-        # ── JPEG frames for critic (sampled from raw numpy arrays) ───────────
-        # 5 frames at quality=55, half-resolution → well under 500 KB total
-        from PIL import Image as PILImage
+            with open(tmp_path, "rb") as fh:
+                video_b64 = base64.b64encode(fh.read()).decode("utf-8")
+
+            fsize = os.path.getsize(tmp_path)
+            print(f"[record] MP4 written: {fsize/1024:.0f} KB, {len(frames)} frames, {len(frames)/FPS:.1f}s")
+        except Exception as exc:
+            print(f"[record] MP4 FAILED: {exc}")
+            video_type = "gif"
+            buf = io.BytesIO()
+            imageio.mimwrite(buf, frames, format="GIF", duration=int(1000 / FPS), loop=0)
+            buf.seek(0)
+            video_b64 = base64.b64encode(buf.read()).decode("utf-8")
+            print(f"[record] GIF fallback: {len(buf.getvalue())/1024:.0f} KB")
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+        # ── JPEG frames for the critic ────────────────────────────────────────
         n = 5
         total = len(frames)
         indices = sorted({int(round(i * (total - 1) / max(n - 1, 1))) for i in range(n)})
@@ -194,7 +177,7 @@ class EpisodeRecordCallback(BaseCallback):
             jbuf.seek(0)
             critic_frames.append(base64.b64encode(jbuf.read()).decode("utf-8"))
 
-        return mp4_b64, video_type, critic_frames
+        return video_b64, video_type, critic_frames
 
 
 def make_normalized_env(raw_env):
@@ -207,10 +190,10 @@ def run_training(norm_env, queue, loop, callback, total_timesteps=500_000):
         "MlpPolicy",
         norm_env,
         verbose=0,
-        n_steps=4096,        # larger rollout → more varied experience per update
+        n_steps=4096,
         batch_size=128,
         learning_rate=3e-4,
-        ent_coef=0.05,       # higher entropy bonus → much more exploration
+        ent_coef=0.05,
         clip_range=0.2,
         n_epochs=10,
         gae_lambda=0.95,
