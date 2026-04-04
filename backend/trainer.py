@@ -128,32 +128,34 @@ class EpisodeRecordCallback(BaseCallback):
         """
         vec_norm: VecNormalize = self.model.get_env()
         render_env = PyBulletWalkerEnv(render_mode="rgb_array")
+        RECORD_STEPS = 600   # always record this many steps regardless of falls
         try:
             raw_obs, _ = render_env.reset()
             frames = []
-            done = False
-            step = 0
-            while not done and step < 1500:
+            for step in range(RECORD_STEPS):
                 norm_obs = vec_norm.normalize_obs(raw_obs[np.newaxis])
                 action, _ = self.model.predict(norm_obs, deterministic=True)
                 raw_obs, _, terminated, truncated, _ = render_env.step(action[0])
-                frame = render_env.render()
-                if frame is not None:
-                    frames.append(frame)
-                done = terminated or truncated
-                step += 1
+                # Capture every 3rd frame to keep GIF compact
+                if step % 3 == 0:
+                    frame = render_env.render()
+                    if frame is not None:
+                        frames.append(frame)
+                # Reset on fall so we see multiple attempts in one GIF
+                if terminated or truncated:
+                    raw_obs, _ = render_env.reset()
         finally:
             render_env.close()
 
         if not frames:
             frames = [np.zeros((180, 240, 3), dtype=np.uint8)]
 
-        # Downsample for a smaller GIF: half resolution, every other frame
-        small_frames = [f[::2, ::2] for f in frames[::2]]
+        # Half resolution for smaller file
+        small_frames = [f[::2, ::2] for f in frames]
 
         # ── GIF for frontend ─────────────────────────────────────────────────
         buf = io.BytesIO()
-        imageio.mimwrite(buf, small_frames, format="GIF", duration=100, loop=0)
+        imageio.mimwrite(buf, small_frames, format="GIF", duration=66, loop=0)
         buf.seek(0)
         mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
 
