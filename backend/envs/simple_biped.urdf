@@ -1,0 +1,269 @@
+<?xml version="1.0"?>
+<!--
+  Simple 6-DOF free-floating biped.
+
+  Coordinate convention (robot faces +x):
+    x = forward,  y = left,  z = up
+
+  Kinematic chain per leg:
+    torso -> hip_roll (x-axis, lateral stability)
+          -> hip_link (massless connector)
+          -> hip_pitch (y-axis, forward/back swing)
+          -> thigh
+          -> knee (y-axis, flexion only)
+          -> shin
+          -> ankle (FIXED)
+          -> foot
+
+  Spawn torso centre at z = 0.93 m.
+  Foot bottom then sits at z ≈ −0.01 m — feet settle on ground within 1-2 steps.
+
+  Total controllable joints: 6  (l_hip_roll, l_hip_pitch, l_knee,
+                                   r_hip_roll, r_hip_pitch, r_knee)
+  Obs dim: 13 (base state) + 6*2 (joint pos/vel) = 25
+-->
+<robot name="simple_biped">
+
+  <!-- ── Materials ──────────────────────────────────────────────── -->
+  <material name="torso_blue">
+    <color rgba="0.20 0.40 0.80 1"/>
+  </material>
+  <material name="limb_grey">
+    <color rgba="0.55 0.55 0.55 1"/>
+  </material>
+  <material name="foot_dark">
+    <color rgba="0.20 0.20 0.20 1"/>
+  </material>
+
+  <!-- ── TORSO (base link) ───────────────────────────────────────
+       box: 0.20 m (front-back) × 0.30 m (side-side) × 0.40 m (height)
+       mass: 12 kg
+  -->
+  <link name="torso">
+    <inertial>
+      <mass value="12"/>
+      <!-- I = m/12 * (a²+b²) for each axis pair -->
+      <inertia ixx="0.145" ixy="0" ixz="0"
+                           iyy="0.177" iyz="0"
+                                       izz="0.117"/>
+    </inertial>
+    <visual>
+      <geometry><box size="0.20 0.30 0.40"/></geometry>
+      <material name="torso_blue"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.20 0.30 0.40"/></geometry>
+    </collision>
+  </link>
+
+  <!-- ════════════════════  LEFT LEG  ════════════════════ -->
+
+  <!-- massless hip connector lets us stack two rotation axes -->
+  <link name="l_hip_link">
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0"
+                          iyy="1e-5" iyz="0"
+                                     izz="1e-5"/>
+    </inertial>
+  </link>
+
+  <!-- Hip roll: abduction/adduction — keeps robot from falling sideways -->
+  <joint name="l_hip_roll" type="revolute">
+    <parent link="torso"/>
+    <child  link="l_hip_link"/>
+    <origin xyz="0.0  0.08  -0.20"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.5" upper="0.5" effort="120" velocity="10"/>
+    <dynamics damping="1.5" friction="0.05"/>
+  </joint>
+
+  <!-- Thigh: swings forward/backward -->
+  <link name="l_thigh">
+    <inertial>
+      <origin xyz="0 0 -0.175"/>
+      <mass value="2.0"/>
+      <inertia ixx="0.0216" ixy="0" ixz="0"
+                            iyy="0.0216" iyz="0"
+                                         izz="0.0021"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.08 0.08 0.35"/></geometry>
+      <material name="limb_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.08 0.08 0.35"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Hip pitch: forward/backward leg swing -->
+  <joint name="l_hip_pitch" type="revolute">
+    <parent link="l_hip_link"/>
+    <child  link="l_thigh"/>
+    <origin xyz="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.0" upper="0.8" effort="150" velocity="10"/>
+    <dynamics damping="2.0" friction="0.05"/>
+  </joint>
+
+  <!-- Shin: lower leg segment -->
+  <link name="l_shin">
+    <inertial>
+      <origin xyz="0 0 -0.175"/>
+      <mass value="1.5"/>
+      <inertia ixx="0.0163" ixy="0" ixz="0"
+                            iyy="0.0163" iyz="0"
+                                         izz="0.0018"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.07 0.07 0.35"/></geometry>
+      <material name="limb_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.07 0.07 0.35"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Knee: flexion only (one direction) -->
+  <joint name="l_knee" type="revolute">
+    <parent link="l_thigh"/>
+    <child  link="l_shin"/>
+    <origin xyz="0 0 -0.35"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.05" upper="1.8" effort="100" velocity="10"/>
+    <dynamics damping="2.0" friction="0.05"/>
+  </joint>
+
+  <!-- Foot: flat box, slightly forward of shin centreline for toe clearance -->
+  <link name="l_foot">
+    <inertial>
+      <origin xyz="0.04 0 -0.02"/>
+      <mass value="0.5"/>
+      <inertia ixx="0.0017" ixy="0" ixz="0"
+                            iyy="0.0009" iyz="0"
+                                         izz="0.0025"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.04 0 -0.02"/>
+      <geometry><box size="0.18 0.10 0.04"/></geometry>
+      <material name="foot_dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0.04 0 -0.02"/>
+      <geometry><box size="0.18 0.10 0.04"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Ankle: rigid (fixed joint) — no actuated ankle keeps DOF minimal -->
+  <joint name="l_ankle" type="fixed">
+    <parent link="l_shin"/>
+    <child  link="l_foot"/>
+    <origin xyz="0 0 -0.35"/>
+  </joint>
+
+  <!-- ════════════════════  RIGHT LEG (mirror)  ════════════════════ -->
+
+  <link name="r_hip_link">
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0"
+                          iyy="1e-5" iyz="0"
+                                     izz="1e-5"/>
+    </inertial>
+  </link>
+
+  <joint name="r_hip_roll" type="revolute">
+    <parent link="torso"/>
+    <child  link="r_hip_link"/>
+    <origin xyz="0.0  -0.08  -0.20"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.5" upper="0.5" effort="120" velocity="10"/>
+    <dynamics damping="1.5" friction="0.05"/>
+  </joint>
+
+  <link name="r_thigh">
+    <inertial>
+      <origin xyz="0 0 -0.175"/>
+      <mass value="2.0"/>
+      <inertia ixx="0.0216" ixy="0" ixz="0"
+                            iyy="0.0216" iyz="0"
+                                         izz="0.0021"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.08 0.08 0.35"/></geometry>
+      <material name="limb_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.08 0.08 0.35"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="r_hip_pitch" type="revolute">
+    <parent link="r_hip_link"/>
+    <child  link="r_thigh"/>
+    <origin xyz="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.0" upper="0.8" effort="150" velocity="10"/>
+    <dynamics damping="2.0" friction="0.05"/>
+  </joint>
+
+  <link name="r_shin">
+    <inertial>
+      <origin xyz="0 0 -0.175"/>
+      <mass value="1.5"/>
+      <inertia ixx="0.0163" ixy="0" ixz="0"
+                            iyy="0.0163" iyz="0"
+                                         izz="0.0018"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.07 0.07 0.35"/></geometry>
+      <material name="limb_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.175"/>
+      <geometry><box size="0.07 0.07 0.35"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="r_knee" type="revolute">
+    <parent link="r_thigh"/>
+    <child  link="r_shin"/>
+    <origin xyz="0 0 -0.35"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.05" upper="1.8" effort="100" velocity="10"/>
+    <dynamics damping="2.0" friction="0.05"/>
+  </joint>
+
+  <link name="r_foot">
+    <inertial>
+      <origin xyz="0.04 0 -0.02"/>
+      <mass value="0.5"/>
+      <inertia ixx="0.0017" ixy="0" ixz="0"
+                            iyy="0.0009" iyz="0"
+                                         izz="0.0025"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.04 0 -0.02"/>
+      <geometry><box size="0.18 0.10 0.04"/></geometry>
+      <material name="foot_dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0.04 0 -0.02"/>
+      <geometry><box size="0.18 0.10 0.04"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="r_ankle" type="fixed">
+    <parent link="r_shin"/>
+    <child  link="r_foot"/>
+    <origin xyz="0 0 -0.35"/>
+  </joint>
+
+</robot>
