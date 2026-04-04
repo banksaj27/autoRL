@@ -61,21 +61,28 @@ class EpisodeRecordCallback(BaseCallback):
             frames = []
             obs, _ = render_env.reset()
             done = False
+            step = 0
             while not done:
                 action, _ = self.model.predict(obs, deterministic=True)
                 obs, _, terminated, truncated, _ = render_env.step(action)
-                frame = render_env.render()
-                if frame is not None:
-                    frames.append(frame)
+                # Capture every 3rd frame to keep GIF small
+                if step % 3 == 0:
+                    frame = render_env.render()
+                    if frame is not None:
+                        # Halve resolution: 480x360 → 240x180
+                        small = frame[::2, ::2]
+                        frames.append(small)
+                step += 1
                 done = terminated or truncated
         finally:
             render_env.close()
 
         if not frames:
-            frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
+            frames = [np.zeros((180, 240, 3), dtype=np.uint8)]
 
         buf = io.BytesIO()
-        imageio.mimwrite(buf, frames, format="GIF", duration=33, loop=0)
+        # duration=100ms → 10 fps (was 33ms/30fps), keeps file size manageable
+        imageio.mimwrite(buf, frames, format="GIF", duration=100, loop=0)
         buf.seek(0)
         return base64.b64encode(buf.read()).decode("utf-8")
 

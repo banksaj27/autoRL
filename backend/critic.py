@@ -1,7 +1,10 @@
+import base64
+import io
 import json
 from typing import Optional
 
 from anthropic import Anthropic
+from PIL import Image
 
 from planner import GoalSpec
 
@@ -27,6 +30,38 @@ SYSTEM_PROMPT = (
 )
 
 
+def _gif_to_jpeg_frames(gif_b64: str, n_frames: int = 8) -> list:
+    """Extract n evenly-spaced frames from a base64 GIF and return them as
+    base64 JPEG image blocks suitable for the Anthropic messages API."""
+    raw = base64.b64decode(gif_b64)
+    gif = Image.open(io.BytesIO(raw))
+
+    total = 0
+    try:
+        while True:
+            total += 1
+            gif.seek(gif.tell() + 1)
+    except EOFError:
+        pass
+
+    indices = [int(i * (total - 1) / max(n_frames - 1, 1)) for i in range(n_frames)]
+    indices = sorted(set(indices))
+
+    blocks = []
+    for idx in indices:
+        gif.seek(idx)
+        frame = gif.convert("RGB")
+        buf = io.BytesIO()
+        frame.save(buf, format="JPEG", quality=70)
+        buf.seek(0)
+        b64 = base64.b64encode(buf.read()).decode("utf-8")
+        blocks.append({
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/jpeg", "data": b64},
+        })
+    return blocks
+
+
 def evaluate_checkpoint(
     spec: GoalSpec,
     metrics_history: list,
@@ -43,17 +78,8 @@ def evaluate_checkpoint(
     }
 
     if gif_b64:
-        content = [
-            {
-                "type": "image",
-                "source": {
-                    "type": "base64",
-                    "media_type": "image/gif",
-                    "data": gif_b64,
-                },
-            },
-            text_block,
-        ]
+        image_blocks = _gif_to_jpeg_frames(gif_b64, n_frames=8)
+        content = image_blocks + [text_block]
     else:
         content = [text_block]
 
