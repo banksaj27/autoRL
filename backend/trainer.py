@@ -146,12 +146,14 @@ class EpisodeRecordCallback(BaseCallback):
             render_env.close()
 
         if not frames:
-            frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
+            frames = [np.zeros((180, 240, 3), dtype=np.uint8)]
 
-        # ── MP4 for frontend ─────────────────────────────────────────────────
+        # Downsample for a smaller GIF: half resolution, every other frame
+        small_frames = [f[::2, ::2] for f in frames[::2]]
+
+        # ── GIF for frontend ─────────────────────────────────────────────────
         buf = io.BytesIO()
-        imageio.mimwrite(buf, frames, format="mp4", fps=30, quality=5,
-                         output_params=["-movflags", "faststart"])
+        imageio.mimwrite(buf, small_frames, format="GIF", duration=100, loop=0)
         buf.seek(0)
         mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
 

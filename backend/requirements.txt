@@ -5,6 +5,6 @@ stable-baselines3
 anthropic
 fastapi
 uvicorn[standard]
-imageio[ffmpeg]
+imageio
 pillow
 numpy
