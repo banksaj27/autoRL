@@ -1,0 +1,20 @@
+# macOS / Apple Silicon: PyPI has no PyBullet wheels for Darwin; conda-forge does.
+# From repo root:
+#   conda env create -f backend/environment.yml
+#   conda activate autorl
+#   cd backend && uvicorn main:app --reload --host 127.0.0.1 --port 8000
+name: autorl
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pybullet>=3.2.5
+  - pip
+  - pip:
+      - stable-baselines3
+      - anthropic
+      - fastapi
+      - "uvicorn[standard]"
+      - imageio
+      - pillow
+      - numpy

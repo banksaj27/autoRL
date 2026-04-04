@@ -1,0 +1,9 @@
+# Use on macOS after installing PyBullet from conda-forge:
+#   conda install -c conda-forge pybullet
+stable-baselines3
+anthropic
+fastapi
+uvicorn[standard]
+imageio
+pillow
+numpy

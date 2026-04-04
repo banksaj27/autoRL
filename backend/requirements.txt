@@ -1,5 +1,5 @@
-# PyBullet: use CPython 3.11 or 3.12 so pip gets a wheel (see install.sh).
-# Raw `pip install -r` on Python 3.13+ often compiles from source and fails with clang.
+# PyBullet: on Linux, pip installs a manylinux wheel (needs CPython 3.10–3.12).
+# On macOS there is NO PyPI wheel — use backend/environment.yml (conda-forge) or Docker.
 pybullet>=3.2.5,<4
 stable-baselines3
 anthropic
