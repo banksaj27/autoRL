@@ -32,27 +32,32 @@ SYSTEM_PROMPT = (
 
 def _gif_to_jpeg_frames(gif_b64: str, n_frames: int = 8) -> list:
     """Extract n evenly-spaced frames from a base64 GIF and return them as
-    base64 JPEG image blocks suitable for the Anthropic messages API."""
+    base64 JPEG image blocks suitable for the Anthropic messages API.
+
+    GIF frames are delta-encoded — each frame only stores the pixels that changed.
+    PIL's ImageSequence.Iterator correctly composes each frame onto the previous
+    canvas, giving accurate full-colour snapshots. Seeking directly and calling
+    convert() without this compositing produces corrupt/frozen images.
+    """
+    from PIL import ImageSequence
+
     raw = base64.b64decode(gif_b64)
     gif = Image.open(io.BytesIO(raw))
 
-    total = 0
-    try:
-        while True:
-            total += 1
-            gif.seek(gif.tell() + 1)
-    except EOFError:
-        pass
+    # Decode every frame properly via the iterator (handles delta compositing)
+    all_frames = [frame.copy().convert("RGB") for frame in ImageSequence.Iterator(gif)]
+    total = len(all_frames)
 
-    indices = [int(i * (total - 1) / max(n_frames - 1, 1)) for i in range(n_frames)]
-    indices = sorted(set(indices))
+    if total == 0:
+        return []
+
+    # Pick evenly-spaced indices across the full episode
+    indices = sorted({int(round(i * (total - 1) / max(n_frames - 1, 1))) for i in range(n_frames)})
 
     blocks = []
     for idx in indices:
-        gif.seek(idx)
-        frame = gif.convert("RGB")
         buf = io.BytesIO()
-        frame.save(buf, format="JPEG", quality=70)
+        all_frames[idx].save(buf, format="JPEG", quality=75)
         buf.seek(0)
         b64 = base64.b64encode(buf.read()).decode("utf-8")
         blocks.append({
@@ -74,7 +79,15 @@ def evaluate_checkpoint(
     )
     text_block = {
         "type": "text",
-        "text": f"{goal_context}\n\nMetrics history (timestep → mean_reward):\n{json.dumps(metrics_history, indent=2)}\n\nEvaluate the GIF above and decide: continue, intervene, or stuck?",
+        "text": (
+            f"{goal_context}\n\n"
+            f"Metrics history (timestep → mean_reward):\n{json.dumps(metrics_history, indent=2)}\n\n"
+            "The images above are evenly-spaced frames from the agent's latest episode, "
+            "ordered chronologically from left to right (first frame → last frame). "
+            "They show the full arc of what the robot does during one episode. "
+            "Use them to judge whether the robot is genuinely working toward the objective "
+            "or exploiting the reward function. Then respond with continue, intervene, or stuck."
+        ),
     }
 
     if gif_b64:
