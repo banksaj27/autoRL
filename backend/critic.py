@@ -8,18 +8,19 @@ client = Anthropic()
 
 SYSTEM_PROMPT = (
     "You are a critic evaluating whether an RL training run is converging toward a structured goal. "
-    "You will receive the goal specification — including the objective, concrete success criteria, "
-    "and constraints — along with a history of checkpoint metrics. "
-    "Evaluate the metrics trend specifically against the success criteria and constraints. "
-    "\n\nRespond ONLY in valid JSON with this exact shape:\n"
+    "You will receive the goal specification and a history of checkpoint metrics. "
+    "Evaluate the trend specifically against the success criteria and constraints.\n\n"
+    "Common reward hacking patterns to watch for in a PyBullet humanoid walker:\n"
+    "  - Propping itself up with an arm or limb instead of standing upright\n"
+    "  - Crawling or sliding instead of walking/standing\n"
+    "  - Spinning in place to accumulate velocity reward\n"
+    "  - Reward rising steadily but height remaining very low (< 0.6 m)\n\n"
+    "If reward is rising but the agent is not actually achieving the objective, call it 'intervene'.\n"
+    "If reward has plateaued for 2+ checkpoints, call it 'stuck'.\n\n"
+    "Respond ONLY in valid JSON with this exact shape:\n"
     '{"status": "continue"|"intervene"|"stuck", "reasoning": "string", "suggestion": "string"}\n\n'
-    "Status meanings:\n"
-    "  continue   = metrics trend suggests the agent is making real progress toward the success criteria\n"
-    "  intervene  = reward is rising but the agent likely satisfies the reward without meeting the "
-    "               objective (reward hacking) or is violating a constraint — rewrite the reward function\n"
-    "  stuck      = no meaningful improvement across the last 2+ checkpoints — rewrite the reward function\n\n"
     "In 'suggestion', give a specific, actionable hint for how the next reward function "
-    "should be written differently to better target the success criteria."
+    "should be written to explicitly penalize the hacking behavior and better target the objective."
 )
 
 

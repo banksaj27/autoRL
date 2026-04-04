@@ -30,7 +30,7 @@ class EpisodeRecordCallback(BaseCallback):
         self.new_env = None
 
     def _on_step(self) -> bool:
-        if self.num_timesteps > 0 and self.num_timesteps % 20000 == 0:
+        if self.num_timesteps > 0 and self.num_timesteps % 10000 == 0:
             gif_b64 = self._record_episode()
 
             mean_reward = 0.0
@@ -80,7 +80,7 @@ class EpisodeRecordCallback(BaseCallback):
         return base64.b64encode(buf.read()).decode("utf-8")
 
 
-def run_training(env, queue, loop, callback, total_timesteps=200000):
+def run_training(env, queue, loop, callback, total_timesteps=500000):
     model = PPO(
         "MlpPolicy",
         env,
@@ -88,6 +88,12 @@ def run_training(env, queue, loop, callback, total_timesteps=200000):
         n_steps=2048,
         batch_size=64,
         learning_rate=3e-4,
+        ent_coef=0.01,       # encourage exploration so it doesn't lock into local optima
+        clip_range=0.2,
+        n_epochs=10,
+        gae_lambda=0.95,
+        gamma=0.99,
+        policy_kwargs={"net_arch": [256, 256]},
     )
     model.learn(total_timesteps=total_timesteps, callback=callback)
     asyncio.run_coroutine_threadsafe(queue.put({"type": "done"}), loop)
