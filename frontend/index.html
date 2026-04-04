@@ -146,6 +146,7 @@
   <div class="input-row">
     <input type="text" id="goal" placeholder="Describe a training goal, e.g. &quot;train the robot to walk forward&quot;" />
     <button id="startBtn" onclick="startTraining()">Start Training</button>
+    <button id="stopBtn" onclick="stopTraining()" disabled style="background:#7f1d1d;color:#fca5a5;">Stop</button>
   </div>
 
   <div class="status-bar">
@@ -243,6 +244,22 @@ let eventSource = null;
 let checkpointCount = 0;
 let rewardHistory = [];
 
+function setTrainingActive(active) {
+  document.getElementById('startBtn').disabled = active;
+  document.getElementById('stopBtn').disabled = !active;
+  document.getElementById('goal').disabled = active;
+}
+
+function stopTraining() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+  setTrainingActive(false);
+  setStatus('Stopped', 'error');
+  log('Training stopped by user');
+}
+
 function log(msg) {
   const el = document.getElementById('log');
   const t = new Date().toLocaleTimeString();
@@ -279,7 +296,7 @@ function startTraining() {
   const goal = document.getElementById('goal').value.trim();
   if (!goal) return;
 
-  document.getElementById('startBtn').disabled = true;
+  setTrainingActive(true);
   setStatus('Analyzing goal\u2026', 'active');
   log('Starting training \u2014 goal: <strong>' + goal + '</strong>');
 
@@ -294,7 +311,8 @@ function startTraining() {
   document.getElementById('chart').innerHTML = '';
   document.getElementById('goalSpecPanel').style.display = 'none';
   document.getElementById('phaseTag').style.display = 'none';
-  document.getElementById('phaseNum').textContent = '1';
+  document.getElementById('phaseNum').textContent = '1 / ' + 3;
+  document.getElementById('rewardCode').textContent = 'No reward function generated yet.';
 
   eventSource = new EventSource('/train?goal=' + encodeURIComponent(goal));
 
@@ -302,15 +320,19 @@ function startTraining() {
     const data = JSON.parse(e.data);
 
     if (data.type === 'phase') {
-      document.getElementById('phaseNum').textContent = data.phase;
+      document.getElementById('phaseNum').textContent = data.phase + ' / ' + data.max_phases;
       document.getElementById('phaseTag').style.display = 'block';
       if (data.phase > 1) {
-        setStatus('Restarting training \u2014 phase ' + data.phase + '\u2026', 'active');
-        log('<strong style="color:#fbbf24">\u21BA Phase ' + data.phase + ' \u2014 fresh policy, new reward function</strong>');
-        // Reset chart per-phase to make progress visible
+        setStatus('Restarting \u2014 phase ' + data.phase + ' of ' + data.max_phases + '\u2026', 'active');
+        log('<strong style="color:#fbbf24">\u21BA Phase ' + data.phase + ' of ' + data.max_phases + ' \u2014 fresh policy, new reward function</strong>');
         rewardHistory = [];
         drawChart();
       }
+    }
+
+    else if (data.type === 'max_phases') {
+      setStatus('Max phases reached (' + data.phases + ')', 'error');
+      log('<strong style="color:#fca5a5">\u26A0 Max phases (' + data.phases + ') reached without convergence</strong>');
     }
 
     else if (data.type === 'goal_spec') {
@@ -376,7 +398,7 @@ function startTraining() {
     else if (data.type === 'done') {
       setStatus('Training complete', 'done');
       log('Training finished');
-      document.getElementById('startBtn').disabled = false;
+      setTrainingActive(false);
       eventSource.close();
     }
   };
@@ -384,7 +406,7 @@ function startTraining() {
   eventSource.onerror = function() {
     setStatus('Connection lost', 'error');
     log('SSE connection error');
-    document.getElementById('startBtn').disabled = false;
+    setTrainingActive(false);
     eventSource.close();
   };
 }
