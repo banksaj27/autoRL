@@ -28,7 +28,7 @@ class PyBulletWalkerEnv(gym.Env):
         self._robot_id = -1
         self._plane_id = -1
         self._step_count = 0
-        self._max_steps = 1000
+        self._max_steps = 3000
         self._time_step = 1.0 / 240.0
 
         if render_mode == "human":

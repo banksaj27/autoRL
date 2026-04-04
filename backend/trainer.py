@@ -133,7 +133,7 @@ class EpisodeRecordCallback(BaseCallback):
             frames = []
             done = False
             step = 0
-            while not done and step < 500:
+            while not done and step < 1500:
                 norm_obs = vec_norm.normalize_obs(raw_obs[np.newaxis])
                 action, _ = self.model.predict(norm_obs, deterministic=True)
                 raw_obs, _, terminated, truncated, _ = render_env.step(action[0])
