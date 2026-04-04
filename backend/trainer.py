@@ -109,27 +109,47 @@ class EpisodeRecordCallback(BaseCallback):
         return result
 
     def _record_episode(self) -> tuple[str, str, list[str]]:
-        """Record the agent for a single episode (no auto-reset).
-        The episode runs until the robot falls or hits max steps,
-        so we see the full arc of one attempt including what happens post-fall."""
+        """Record one episode. Stops early if:
+        - the robot falls (terminated)
+        - 30 seconds of footage captured (MAX_FRAMES)
+        - the robot stops moving for 3 seconds (IDLE_FRAMES)"""
 
         FPS = 30
+        MAX_FRAMES = 900     # 30s max
+        IDLE_FRAMES = 90     # 3s of no movement → cut
+        MOVE_THRESHOLD = 0.02
 
         vec_norm: VecNormalize = self.model.get_env()
         render_env = PyBulletWalkerEnv(render_mode="rgb_array")
 
         frames = []
+        idle_count = 0
+        prev_obs = None
+
         try:
             raw_obs, _ = render_env.reset()
             done = False
             step = 0
-            while not done and step < 3000:
+            while not done and len(frames) < MAX_FRAMES:
                 norm_obs = vec_norm.normalize_obs(raw_obs[np.newaxis])
                 action, _ = self.model.predict(norm_obs, deterministic=True)
                 raw_obs, _, terminated, truncated, _ = render_env.step(action[0])
                 frame = render_env.render()
                 if frame is not None:
                     frames.append(frame)
+
+                # Detect idle: compare current obs to previous
+                if prev_obs is not None:
+                    delta = float(np.max(np.abs(raw_obs[:13] - prev_obs[:13])))
+                    if delta < MOVE_THRESHOLD:
+                        idle_count += 1
+                    else:
+                        idle_count = 0
+                    if idle_count >= IDLE_FRAMES:
+                        print(f"[record] robot idle for {IDLE_FRAMES} steps, cutting early")
+                        break
+                prev_obs = raw_obs.copy()
+
                 done = terminated or truncated
                 step += 1
         finally:

@@ -150,16 +150,17 @@ class PyBulletWalkerEnv(gym.Env):
         lateral_velocity = float(base_vel[1])
         angular_velocity_mag = float(np.sqrt(sum(v**2 for v in base_angvel)))
 
-        # Dense reward: strong incentive to stay upright and high
-        upright_reward = max(0, uprightness) * 2.0  # 0-2: how upright the torso is
-        height_reward = max(0, height - 0.3) * 2.0  # reward for being above ground
-        energy_penalty = -0.005 * energy             # small penalty for flailing
-        alive_bonus = 1.0                            # constant bonus for not falling
+        # Dense reward: stay upright and tall, don't flail
+        upright_reward = max(0, uprightness) * 3.0          # 0-3 for being vertical
+        height_reward = max(0, height - 0.3) * 2.0          # reward for height above 0.3m
+        energy_penalty = -0.01 * energy                      # penalize motor spam
+        spin_penalty = -0.1 * angular_velocity_mag            # penalize spinning/flailing
+        alive_bonus = 1.0
 
-        reward = alive_bonus + upright_reward + height_reward + energy_penalty
+        reward = alive_bonus + upright_reward + height_reward + energy_penalty + spin_penalty
 
-        # Very forgiving termination: only die if truly flat on the floor
-        terminated = height < 0.25
+        # Terminate if clearly fallen (low AND tilted) or underground
+        terminated = (height < 0.3 and uprightness < 0.3) or height < 0.15
         truncated = self._step_count >= self._max_steps
 
         info = {
