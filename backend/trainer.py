@@ -72,7 +72,7 @@ class EpisodeRecordCallback(BaseCallback):
                 self._episode_lengths.append(infos[i]["step"])
 
         if self.num_timesteps > 0 and self.num_timesteps % self.CHECKPOINT_INTERVAL == 0:
-            mp4_b64, critic_frames = self._record_episode()
+            video_b64, video_type, critic_frames = self._record_episode()
             behavior = self._aggregate_behavior()
             self._step_infos.clear()
 
@@ -84,7 +84,7 @@ class EpisodeRecordCallback(BaseCallback):
             event = {
                 "type": "checkpoint",
                 "timestep": int(self.num_timesteps),
-                "video": mp4_b64,
+                "video": video_b64,
                 "video_type": video_type,
                 "critic_frames": critic_frames,
                 "metrics": {"mean_reward": mean_reward},
@@ -120,14 +120,14 @@ class EpisodeRecordCallback(BaseCallback):
             }
         return result
 
-    def _record_episode(self) -> tuple[str, list[str]]:
+    def _record_episode(self) -> tuple[str, str, list[str]]:
         """Roll out one deterministic episode.
 
         Returns:
-            mp4_b64: base64-encoded MP4 for frontend display
-            critic_frames: list of 8 base64 JPEG strings sampled evenly across
-                           the episode, extracted from raw numpy arrays before
-                           any video encoding (no decode roundtrip, no GIF delta issues)
+            video_b64: base64-encoded video (MP4 or GIF) for frontend display
+            video_type: "mp4" or "gif"
+            critic_frames: list of base64 JPEG strings sampled evenly across
+                           the episode for the critic
         """
         vec_norm: VecNormalize = self.model.get_env()
         render_env = PyBulletWalkerEnv(render_mode="rgb_array")
@@ -187,7 +187,7 @@ class EpisodeRecordCallback(BaseCallback):
             jbuf.seek(0)
             critic_frames.append(base64.b64encode(jbuf.read()).decode("utf-8"))
 
-        return mp4_b64, critic_frames
+        return mp4_b64, video_type, critic_frames
 
 
 def make_normalized_env(raw_env):
