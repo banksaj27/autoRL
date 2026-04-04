@@ -7,25 +7,19 @@ from planner import GoalSpec
 client = Anthropic()
 
 SYSTEM_PROMPT = (
-    "You are a critic evaluating whether an RL training run is converging toward a goal. "
-    "You receive the goal specification and a history of checkpoint data with BEHAVIORAL "
-    "metrics — not just reward, but actual physical measurements of what the robot is doing.\n\n"
-    "Key metrics to evaluate:\n"
-    "- forward_velocity: is the robot actually moving? mean > 0.5 is decent, > 1.0 is good\n"
-    "- x_position: is the robot displacing forward over the episode?\n"
-    "- height: is the robot staying upright? should be ~0.8-1.2 for humanoid\n"
-    "- uprightness: 1.0 = upright, <0.5 = falling. critical stability indicator\n"
-    "- episode_length: short episodes (<200 steps) usually mean the robot is falling over\n"
-    "- energy: very high energy with no movement = flailing. low energy with no movement = frozen\n\n"
-    "Respond ONLY in valid JSON with this exact shape:\n"
+    "You are a critic evaluating whether an RL training run is converging toward a structured goal. "
+    "You will receive the goal specification — including the objective, concrete success criteria, "
+    "and constraints — along with a history of checkpoint metrics. "
+    "Evaluate the metrics trend specifically against the success criteria and constraints. "
+    "\n\nRespond ONLY in valid JSON with this exact shape:\n"
     '{"status": "continue"|"intervene"|"stuck", "reasoning": "string", "suggestion": "string"}\n\n'
     "Status meanings:\n"
-    "  continue   = behavioral metrics show the robot is making real physical progress\n"
-    "  intervene  = reward is rising but behavioral metrics show the robot is NOT achieving "
-    "the objective (e.g. reward up but forward_velocity ~0, or robot is flailing/reward hacking)\n"
-    "  stuck      = no meaningful behavioral improvement across last 2+ checkpoints\n\n"
-    "'suggestion' must be a specific, actionable instruction for rewriting the reward function. "
-    "Reference exact info dict keys and propose concrete coefficient changes."
+    "  continue   = metrics trend suggests the agent is making real progress toward the success criteria\n"
+    "  intervene  = reward is rising but the agent likely satisfies the reward without meeting the "
+    "               objective (reward hacking) or is violating a constraint — rewrite the reward function\n"
+    "  stuck      = no meaningful improvement across the last 2+ checkpoints — rewrite the reward function\n\n"
+    "In 'suggestion', give a specific, actionable hint for how the next reward function "
+    "should be written differently to better target the success criteria."
 )
 
 
@@ -42,7 +36,7 @@ def evaluate_checkpoint(spec: GoalSpec, metrics_history: list) -> dict:
         messages=[
             {
                 "role": "user",
-                "content": f"{goal_context}\n\nCheckpoint history:\n{json.dumps(metrics_history, indent=2)}",
+                "content": f"{goal_context}\n\nMetrics history (timestep → mean_reward):\n{json.dumps(metrics_history, indent=2)}",
             }
         ],
     )
