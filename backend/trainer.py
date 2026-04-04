@@ -109,11 +109,10 @@ class EpisodeRecordCallback(BaseCallback):
         return result
 
     def _record_episode(self) -> tuple[str, str, list[str]]:
-        """Record the agent for 1500 env steps at full 480x360 resolution.
-        On termination, auto-reset and keep recording so the video always
-        shows ~50 seconds of footage (1500 frames at 30fps)."""
+        """Record the agent for a single episode (no auto-reset).
+        The episode runs until the robot falls or hits max steps,
+        so we see the full arc of one attempt including what happens post-fall."""
 
-        RECORD_STEPS = 1500
         FPS = 30
 
         vec_norm: VecNormalize = self.model.get_env()
@@ -122,19 +121,21 @@ class EpisodeRecordCallback(BaseCallback):
         frames = []
         try:
             raw_obs, _ = render_env.reset()
-            for _ in range(RECORD_STEPS):
+            done = False
+            step = 0
+            while not done and step < 3000:
                 norm_obs = vec_norm.normalize_obs(raw_obs[np.newaxis])
                 action, _ = self.model.predict(norm_obs, deterministic=True)
                 raw_obs, _, terminated, truncated, _ = render_env.step(action[0])
                 frame = render_env.render()
                 if frame is not None:
                     frames.append(frame)
-                if terminated or truncated:
-                    raw_obs, _ = render_env.reset()
+                done = terminated or truncated
+                step += 1
         finally:
             render_env.close()
 
-        print(f"[record] captured {len(frames)} frames for {len(frames)/FPS:.1f}s video")
+        print(f"[record] captured {len(frames)} frames ({len(frames)/FPS:.1f}s), episode lasted {step} steps")
 
         if not frames:
             frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
