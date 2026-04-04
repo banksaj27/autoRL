@@ -148,30 +148,37 @@ class EpisodeRecordCallback(BaseCallback):
             render_env.close()
 
         if not frames:
-            frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
+            frames = [np.zeros((176, 240, 3), dtype=np.uint8)]
 
-        # ── MP4 via imageio-ffmpeg, GIF fallback if ffmpeg not available ────────
+        # Downsample to 240x176 (divisible by 16) for fast encoding + small file
+        from PIL import Image as PILImage
+        small_frames = []
+        for f in frames:
+            img = PILImage.fromarray(f).resize((240, 176), PILImage.BILINEAR)
+            small_frames.append(np.array(img))
+
+        # ── MP4 via imageio-ffmpeg ────────────────────────────────────────────
         tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
         tmp.close()
         video_type = "mp4"
         try:
             imageio.mimwrite(
-                tmp.name, frames, fps=30,
-                output_params=["-pix_fmt", "yuv420p", "-crf", "28"],
+                tmp.name, small_frames, fps=30,
+                macro_block_size=1, quality=4,
             )
             with open(tmp.name, "rb") as f:
                 mp4_b64 = base64.b64encode(f.read()).decode("utf-8")
-        except Exception:
-            os.unlink(tmp.name)
-            # ffmpeg not available — fall back to GIF
+        except Exception as exc:
+            print(f"[record] MP4 failed ({exc}), falling back to GIF")
             video_type = "gif"
-            small = [f[::2, ::2] for f in frames[::2]]
+            gif_frames = small_frames[::3]  # every 3rd frame for GIF
             buf = io.BytesIO()
-            imageio.mimwrite(buf, small, format="GIF", duration=66, loop=0)
+            imageio.mimwrite(buf, gif_frames, format="GIF", duration=100, loop=0)
             buf.seek(0)
             mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
-        else:
-            os.unlink(tmp.name)
+        finally:
+            if os.path.exists(tmp.name):
+                os.unlink(tmp.name)
 
         # ── JPEG frames for critic (sampled from raw numpy arrays) ───────────
         # 5 frames at quality=55, half-resolution → well under 500 KB total
