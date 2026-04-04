@@ -8,9 +8,19 @@ import pybullet_data
 
 
 class PyBulletWalkerEnv(gym.Env):
-    """Humanoid walking environment powered by PyBullet."""
+    """Humanoid walking environment using PyBullet with PD position control.
+
+    Control scheme: POSITION_CONTROL (PD). Actions are target joint angles
+    normalized to [-1, 1], linearly mapped to each joint's angle limits from
+    the URDF. This avoids the torque-control / default motor damping conflict
+    that prevents any joint motion when using raw TORQUE_CONTROL in PyBullet.
+    """
 
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 60}
+
+    _POSITION_GAIN = 0.3
+    _VELOCITY_GAIN = 0.1
+    _MAX_FORCE = 250.0
 
     def __init__(self, render_mode=None):
         self.render_mode = render_mode
@@ -34,6 +44,7 @@ class PyBulletWalkerEnv(gym.Env):
         self._setup_simulation()
 
         self._controllable_joints = self._get_controllable_joints()
+        self._joint_limits = self._get_joint_limits()
         num_joints = len(self._controllable_joints)
 
         # base_pos(3) + base_orn(4) + base_lin_vel(3) + base_ang_vel(3) + joint_pos(N) + joint_vel(N)
@@ -53,20 +64,17 @@ class PyBulletWalkerEnv(gym.Env):
                 joints.append(i)
         return joints
 
-    def _disable_default_motors(self):
-        """PyBullet enables a high-force velocity motor on every joint at load time.
-        This acts as a rigid brake and prevents TORQUE_CONTROL from having any effect.
-        Zeroing maxForce on all non-fixed joints removes the brake before we apply torques."""
-        cid = self._physics_client_id
-        for j in range(p.getNumJoints(self._robot_id, physicsClientId=cid)):
-            info = p.getJointInfo(self._robot_id, j, physicsClientId=cid)
-            if info[2] != p.JOINT_FIXED:
-                p.setJointMotorControl2(
-                    self._robot_id, j,
-                    controlMode=p.VELOCITY_CONTROL,
-                    force=0,
-                    physicsClientId=cid,
-                )
+    def _get_joint_limits(self):
+        """Query angle limits from the URDF. Falls back to ±1 rad for joints
+        without valid limits (lower >= upper)."""
+        limits = []
+        for joint_idx in self._controllable_joints:
+            info = p.getJointInfo(self._robot_id, joint_idx, physicsClientId=self._physics_client_id)
+            lower, upper = float(info[8]), float(info[9])
+            if lower >= upper:
+                lower, upper = -1.0, 1.0
+            limits.append((lower, upper))
+        return limits
 
     def _setup_simulation(self):
         p.resetSimulation(physicsClientId=self._physics_client_id)
@@ -82,7 +90,6 @@ class PyBulletWalkerEnv(gym.Env):
             useFixedBase=False,
             physicsClientId=self._physics_client_id,
         )
-        self._disable_default_motors()
 
     def _get_obs(self):
         cid = self._physics_client_id
@@ -100,16 +107,26 @@ class PyBulletWalkerEnv(gym.Env):
         super().reset(seed=seed)
         self._setup_simulation()
         self._controllable_joints = self._get_controllable_joints()
+        self._joint_limits = self._get_joint_limits()
         self._step_count = 0
         return self._get_obs(), {}
 
     def step(self, action):
         cid = self._physics_client_id
-        max_force = 50.0
-        for i, joint_idx in enumerate(self._controllable_joints):
+
+        for i, (joint_idx, (lower, upper)) in enumerate(
+            zip(self._controllable_joints, self._joint_limits)
+        ):
+            # Map action [-1, 1] linearly onto the joint's physical angle range
+            target_pos = lower + (float(action[i]) + 1.0) * 0.5 * (upper - lower)
             p.setJointMotorControl2(
-                self._robot_id, joint_idx, p.TORQUE_CONTROL,
-                force=float(action[i]) * max_force,
+                self._robot_id,
+                joint_idx,
+                p.POSITION_CONTROL,
+                targetPosition=target_pos,
+                positionGain=self._POSITION_GAIN,
+                velocityGain=self._VELOCITY_GAIN,
+                force=self._MAX_FORCE,  # PyBullet kwarg is 'force', not 'maxForce'
                 physicsClientId=cid,
             )
 
@@ -119,21 +136,35 @@ class PyBulletWalkerEnv(gym.Env):
         self._step_count += 1
         obs = self._get_obs()
 
-        base_pos, _ = p.getBasePositionAndOrientation(self._robot_id, physicsClientId=cid)
-        base_vel, _ = p.getBaseVelocity(self._robot_id, physicsClientId=cid)
+        base_pos, base_orn = p.getBasePositionAndOrientation(self._robot_id, physicsClientId=cid)
+        base_vel, base_angvel = p.getBaseVelocity(self._robot_id, physicsClientId=cid)
 
         forward_velocity = base_vel[0]
         height = base_pos[2]
+
+        # z-component of body up-axis from quaternion: 1 - 2*(qx^2 + qy^2)
+        qx, qy, qz, qw = base_orn
+        uprightness = 1.0 - 2.0 * (qx * qx + qy * qy)
+
+        energy = float(np.sum(np.square(action)))
+        lateral_velocity = float(base_vel[1])
+        angular_velocity_mag = float(np.sqrt(sum(v**2 for v in base_angvel)))
+
         alive_bonus = 1.0 if height > 0.5 else 0.0
         reward = forward_velocity + alive_bonus
 
-        terminated = height < 0.3
+        terminated = height < 0.5 or uprightness < 0.3
         truncated = self._step_count >= self._max_steps
 
         info = {
             "x_position": float(base_pos[0]),
             "height": float(height),
             "forward_velocity": float(forward_velocity),
+            "lateral_velocity": lateral_velocity,
+            "uprightness": float(uprightness),
+            "energy": energy,
+            "angular_velocity_mag": angular_velocity_mag,
+            "step": self._step_count,
         }
         return obs, reward, terminated, truncated, info
 
