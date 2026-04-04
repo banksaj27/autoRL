@@ -103,21 +103,35 @@ class PyBulletWalkerEnv(gym.Env):
         self._step_count += 1
         obs = self._get_obs()
 
-        base_pos, _ = p.getBasePositionAndOrientation(self._robot_id, physicsClientId=cid)
-        base_vel, _ = p.getBaseVelocity(self._robot_id, physicsClientId=cid)
+        base_pos, base_orn = p.getBasePositionAndOrientation(self._robot_id, physicsClientId=cid)
+        base_vel, base_angvel = p.getBaseVelocity(self._robot_id, physicsClientId=cid)
 
         forward_velocity = base_vel[0]
         height = base_pos[2]
         alive_bonus = 1.0 if height > 0.5 else 0.0
         reward = forward_velocity + alive_bonus
 
-        terminated = height < 0.3
+        # Uprightness: dot product of body z-axis with world up.
+        # For a quaternion (x,y,z,w), the body z-axis z-component = 1 - 2*(x^2 + y^2).
+        qx, qy, qz, qw = base_orn
+        uprightness = 1.0 - 2.0 * (qx * qx + qy * qy)
+
+        energy = float(np.sum(np.square(action)))
+        lateral_velocity = float(base_vel[1])
+        angular_velocity_mag = float(np.sqrt(sum(v**2 for v in base_angvel)))
+
+        terminated = height < 0.5 or uprightness < 0.3
         truncated = self._step_count >= self._max_steps
 
         info = {
             "x_position": float(base_pos[0]),
             "height": float(height),
             "forward_velocity": float(forward_velocity),
+            "lateral_velocity": lateral_velocity,
+            "uprightness": float(uprightness),
+            "energy": energy,
+            "angular_velocity_mag": angular_velocity_mag,
+            "step": self._step_count,
         }
         return obs, reward, terminated, truncated, info
 
