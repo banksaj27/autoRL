@@ -70,7 +70,7 @@ class EpisodeRecordCallback(BaseCallback):
                 self._episode_lengths.append(infos[i]["step"])
 
         if self.num_timesteps > 0 and self.num_timesteps % self.CHECKPOINT_INTERVAL == 0:
-            gif_b64 = self._record_episode()
+            mp4_b64, critic_frames = self._record_episode()
             behavior = self._aggregate_behavior()
             self._step_infos.clear()
 
@@ -82,7 +82,8 @@ class EpisodeRecordCallback(BaseCallback):
             event = {
                 "type": "checkpoint",
                 "timestep": int(self.num_timesteps),
-                "gif": gif_b64,
+                "video": mp4_b64,
+                "critic_frames": critic_frames,
                 "metrics": {"mean_reward": mean_reward},
                 "behavior": behavior,
             }
@@ -116,9 +117,15 @@ class EpisodeRecordCallback(BaseCallback):
             }
         return result
 
-    def _record_episode(self) -> str:
-        """Roll out one deterministic episode, normalizing observations using
-        the training env's running VecNormalize statistics."""
+    def _record_episode(self) -> tuple[str, list[str]]:
+        """Roll out one deterministic episode.
+
+        Returns:
+            mp4_b64: base64-encoded MP4 for frontend display
+            critic_frames: list of 8 base64 JPEG strings sampled evenly across
+                           the episode, extracted from raw numpy arrays before
+                           any video encoding (no decode roundtrip, no GIF delta issues)
+        """
         vec_norm: VecNormalize = self.model.get_env()
         render_env = PyBulletWalkerEnv(render_mode="rgb_array")
         try:
@@ -131,7 +138,7 @@ class EpisodeRecordCallback(BaseCallback):
                 action, _ = self.model.predict(norm_obs, deterministic=True)
                 raw_obs, _, terminated, truncated, _ = render_env.step(action[0])
                 frame = render_env.render()
-                if frame is not None and step % 2 == 0:
+                if frame is not None:
                     frames.append(frame)
                 done = terminated or truncated
                 step += 1
@@ -139,13 +146,29 @@ class EpisodeRecordCallback(BaseCallback):
             render_env.close()
 
         if not frames:
-            frames = [np.zeros((180, 240, 3), dtype=np.uint8)]
+            frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
 
+        # ── MP4 for frontend ─────────────────────────────────────────────────
         buf = io.BytesIO()
-        # duration=100ms → 10 fps (was 33ms/30fps), keeps file size manageable
-        imageio.mimwrite(buf, frames, format="GIF", duration=100, loop=0)
+        imageio.mimwrite(buf, frames, format="mp4", fps=30, quality=5,
+                         output_params=["-movflags", "faststart"])
         buf.seek(0)
-        return base64.b64encode(buf.read()).decode("utf-8")
+        mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
+
+        # ── JPEG frames for critic (sampled from raw numpy arrays) ───────────
+        n = 8
+        total = len(frames)
+        indices = sorted({int(round(i * (total - 1) / max(n - 1, 1))) for i in range(n)})
+        critic_frames = []
+        for idx in indices:
+            from PIL import Image as PILImage
+            img = PILImage.fromarray(frames[idx])
+            jbuf = io.BytesIO()
+            img.save(jbuf, format="JPEG", quality=75)
+            jbuf.seek(0)
+            critic_frames.append(base64.b64encode(jbuf.read()).decode("utf-8"))
+
+        return mp4_b64, critic_frames
 
 
 def make_normalized_env(raw_env):

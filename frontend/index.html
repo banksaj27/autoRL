@@ -299,7 +299,9 @@ function startTraining() {
       drawChart();
 
       document.getElementById('gifContainer').innerHTML =
-        '<img src="data:image/gif;base64,' + data.gif + '" alt="Episode recording" />';
+        '<video autoplay loop muted playsinline style="max-width:100%;border-radius:8px;border:1px solid #2a2a3a">' +
+        '<source src="data:video/mp4;base64,' + data.video + '" type="video/mp4">' +
+        '</video>';
 
       if (data.critic) {
         const c = data.critic;

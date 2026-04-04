@@ -97,10 +97,10 @@ async def train(goal: str):
 
                     event["phase"] = phase
 
-                    # Pass the GIF to the critic so it can visually detect
-                    # reward hacking (crawling, flopping, spinning, etc.)
+                    # Pass raw JPEG frames (not the encoded video) to the critic
+                    # so it gets clean, unambiguous images of the full episode arc.
                     critic_response = await asyncio.to_thread(
-                        evaluate_checkpoint, spec, metrics_history, event.get("gif")
+                        evaluate_checkpoint, spec, metrics_history, event.get("critic_frames")
                     )
                     event["critic"] = critic_response
 
