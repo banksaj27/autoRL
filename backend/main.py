@@ -1,15 +1,15 @@
 import asyncio
 import json
 import threading
+from pathlib import Path
 
-import gymnasium as gym
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from agent import generate_reward_function, parse_reward_function
 from critic import evaluate_checkpoint
-from envs.walker import CustomRewardWrapper
+from envs.walker import CustomRewardWrapper, PyBulletWalkerEnv
 from trainer import EpisodeRecordCallback, run_training
 
 app = FastAPI()
@@ -22,6 +22,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+
+@app.get("/")
+async def index():
+    return FileResponse(FRONTEND_DIR / "index.html")
+
 
 @app.get("/train")
 async def train(goal: str):
@@ -30,7 +37,7 @@ async def train(goal: str):
         yield f"data: {json.dumps({'type': 'reward_fn', 'code': code})}\n\n"
 
         reward_fn = parse_reward_function(code)
-        env = CustomRewardWrapper(gym.make("BipedalWalker-v3"), reward_fn)
+        env = CustomRewardWrapper(PyBulletWalkerEnv(), reward_fn)
 
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue = asyncio.Queue()
@@ -67,9 +74,7 @@ async def train(goal: str):
                 new_code = await asyncio.to_thread(generate_reward_function, goal)
                 yield f"data: {json.dumps({'type': 'reward_fn', 'code': new_code})}\n\n"
                 new_fn = parse_reward_function(new_code)
-                new_env = CustomRewardWrapper(
-                    gym.make("BipedalWalker-v3"), new_fn
-                )
+                new_env = CustomRewardWrapper(PyBulletWalkerEnv(), new_fn)
                 callback.new_env = new_env
                 callback.reward_fn = new_fn
 

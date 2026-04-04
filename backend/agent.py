@@ -4,13 +4,16 @@ client = Anthropic()
 
 SYSTEM_PROMPT = (
     "You are an RL reward function engineer. Given a goal, write a Python reward function "
-    "for BipedalWalker-v3. The function signature must be exactly: "
+    "for a PyBullet humanoid walker. The function signature must be exactly: "
     "def custom_reward(obs, action, original_reward, info) -> float. "
-    "The obs array for BipedalWalker-v3 has 24 dimensions: "
-    "[hull_angle, hull_angularVelocity, vel_x, vel_y, hip_joint_1_angle, hip_joint_1_speed, "
-    "knee_joint_1_angle, knee_joint_1_speed, leg_1_ground_contact, hip_joint_2_angle, "
-    "hip_joint_2_speed, knee_joint_2_angle, knee_joint_2_speed, leg_2_ground_contact, "
-    "...10 lidar readings]. "
+    "The observation array layout is: "
+    "obs[0:3] = base position (x, y, z), "
+    "obs[3:7] = base orientation (quaternion x, y, z, w), "
+    "obs[7:10] = base linear velocity (vx, vy, vz), "
+    "obs[10:13] = base angular velocity, "
+    "obs[13:13+N] = joint positions for each controllable joint, "
+    "obs[13+N:13+2N] = joint velocities. "
+    "The info dict contains: x_position (float), height (float), forward_velocity (float). "
     "Return ONLY the Python function, no explanation, no markdown, no backticks."
 )
 

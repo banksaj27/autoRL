@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoRL</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    background: #0a0a0f;
+    color: #e0e0e0;
+    min-height: 100vh;
+  }
+  .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+
+  h1 { font-size: 2rem; color: #8b5cf6; margin-bottom: 0.25rem; }
+  .subtitle { color: #555; font-size: 0.85rem; margin-bottom: 1.5rem; }
+
+  .input-row { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+  input[type="text"] {
+    flex: 1; padding: 0.75rem 1rem; background: #1a1a2e;
+    border: 1px solid #333; border-radius: 8px;
+    color: #e0e0e0; font-size: 1rem; font-family: inherit;
+  }
+  input:focus { outline: none; border-color: #8b5cf6; }
+  button {
+    padding: 0.75rem 1.5rem; background: #8b5cf6; color: white;
+    border: none; border-radius: 8px; cursor: pointer;
+    font-size: 1rem; font-family: inherit; transition: background 0.2s;
+    white-space: nowrap;
+  }
+  button:hover { background: #7c3aed; }
+  button:disabled { background: #333; cursor: not-allowed; color: #666; }
+
+  .status-bar {
+    padding: 0.6rem 1rem; background: #12121a; border: 1px solid #1e1e2e;
+    border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.85rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #555;
+    flex-shrink: 0;
+  }
+  .status-dot.active { background: #8b5cf6; animation: pulse 1.5s infinite; }
+  .status-dot.done { background: #6ee7b7; }
+  .status-dot.error { background: #fca5a5; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .panel {
+    background: #12121a; border: 1px solid #1e1e2e;
+    border-radius: 12px; padding: 1.5rem;
+  }
+  .panel h2 {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em;
+    color: #555; margin-bottom: 1rem;
+  }
+
+  .gif-container { text-align: center; }
+  .gif-container img {
+    max-width: 100%; border-radius: 8px; border: 1px solid #2a2a3a;
+  }
+  .gif-placeholder {
+    height: 270px; display: flex; align-items: center; justify-content: center;
+    color: #333; border: 1px dashed #2a2a3a; border-radius: 8px; font-size: 0.85rem;
+  }
+
+  .metric-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.6rem 0; border-bottom: 1px solid #1a1a2a;
+  }
+  .metric-row:last-child { border-bottom: none; }
+  .metric-label { color: #666; font-size: 0.85rem; }
+  .metric-value { color: #8b5cf6; font-weight: 700; font-size: 0.95rem; }
+
+  .chart-area {
+    margin-top: 1rem; padding: 0.75rem; background: #0d0d14;
+    border-radius: 8px; min-height: 100px;
+  }
+  .chart-area svg { width: 100%; height: 100px; }
+  .chart-line { fill: none; stroke: #8b5cf6; stroke-width: 2; }
+  .chart-dot { fill: #8b5cf6; }
+  .chart-label { fill: #555; font-size: 10px; font-family: inherit; }
+
+  .critic-badge {
+    display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px;
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;
+    text-transform: uppercase; margin-bottom: 0.5rem;
+  }
+  .badge-continue { background: #065f46; color: #6ee7b7; }
+  .badge-intervene { background: #78350f; color: #fbbf24; }
+  .badge-stuck { background: #7f1d1d; color: #fca5a5; }
+  .critic-text { font-size: 0.85rem; color: #888; line-height: 1.6; }
+  .critic-suggestion { color: #8b5cf6; margin-top: 0.4rem; }
+
+  pre {
+    background: #0d0d14; padding: 1rem; border-radius: 8px;
+    overflow-x: auto; font-size: 0.8rem; line-height: 1.6;
+    color: #a5f3fc; max-height: 280px; overflow-y: auto;
+    border: 1px solid #1a1a2a;
+  }
+
+  .log {
+    max-height: 180px; overflow-y: auto; font-size: 0.75rem;
+    color: #555; line-height: 1.8;
+  }
+  .log-entry { padding: 0.15rem 0; border-bottom: 1px solid #111; }
+  .log-time { color: #333; margin-right: 0.5rem; }
+
+  @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AutoRL</h1>
+  <p class="subtitle">Autonomous reinforcement learning with AI-generated reward functions</p>
+
+  <div class="input-row">
+    <input type="text" id="goal" placeholder="Describe a training goal, e.g. &quot;train the robot to walk forward&quot;" />
+    <button id="startBtn" onclick="startTraining()">Start Training</button>
+  </div>
+
+  <div class="status-bar">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Ready</span>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Latest Episode</h2>
+      <div class="gif-container" id="gifContainer">
+        <div class="gif-placeholder">No episodes recorded yet</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Training Metrics</h2>
+      <div>
+        <div class="metric-row">
+          <span class="metric-label">Timestep</span>
+          <span class="metric-value" id="mTimestep">&mdash;</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Mean Reward</span>
+          <span class="metric-value" id="mReward">&mdash;</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Checkpoints</span>
+          <span class="metric-value" id="mCheckpoints">0</span>
+        </div>
+      </div>
+      <div class="chart-area" id="chartArea">
+        <svg id="chart" viewBox="0 0 400 100"></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Critic Feedback</h2>
+      <div id="critic"><span class="critic-text">Waiting for first checkpoint&hellip;</span></div>
+    </div>
+    <div class="panel">
+      <h2>Current Reward Function</h2>
+      <pre id="rewardCode">No reward function generated yet.</pre>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Event Log</h2>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+let eventSource = null;
+let checkpointCount = 0;
+let rewardHistory = [];
+
+function log(msg) {
+  const el = document.getElementById('log');
+  const t = new Date().toLocaleTimeString();
+  el.innerHTML = '<div class="log-entry"><span class="log-time">' + t + '</span>' + msg + '</div>' + el.innerHTML;
+}
+
+function setStatus(text, state) {
+  document.getElementById('statusText').textContent = text;
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot';
+  if (state) dot.classList.add(state);
+}
+
+function drawChart() {
+  if (rewardHistory.length < 1) return;
+  const svg = document.getElementById('chart');
+  const W = 400, H = 100, pad = 10;
+  const vals = rewardHistory.map(d => d.reward);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  const range = maxV - minV || 1;
+
+  function x(i) { return pad + (i / Math.max(rewardHistory.length - 1, 1)) * (W - 2 * pad); }
+  function y(v) { return H - pad - ((v - minV) / range) * (H - 2 * pad); }
+
+  let pathD = rewardHistory.map((d, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(d.reward).toFixed(1)).join(' ');
+  let dots = rewardHistory.map((d, i) => '<circle class="chart-dot" cx="' + x(i).toFixed(1) + '" cy="' + y(d.reward).toFixed(1) + '" r="3"/>').join('');
+  let labels = '<text class="chart-label" x="' + pad + '" y="' + (H - 1) + '">' + minV.toFixed(1) + '</text>' +
+               '<text class="chart-label" x="' + pad + '" y="' + (pad + 3) + '">' + maxV.toFixed(1) + '</text>';
+
+  svg.innerHTML = '<path class="chart-line" d="' + pathD + '"/>' + dots + labels;
+}
+
+function startTraining() {
+  const goal = document.getElementById('goal').value.trim();
+  if (!goal) return;
+
+  document.getElementById('startBtn').disabled = true;
+  setStatus('Generating reward function\u2026', 'active');
+  log('Starting training \u2014 goal: <strong>' + goal + '</strong>');
+
+  if (eventSource) eventSource.close();
+  checkpointCount = 0;
+  rewardHistory = [];
+  document.getElementById('gifContainer').innerHTML = '<div class="gif-placeholder">Waiting for first checkpoint\u2026</div>';
+  document.getElementById('mTimestep').textContent = '\u2014';
+  document.getElementById('mReward').textContent = '\u2014';
+  document.getElementById('mCheckpoints').textContent = '0';
+  document.getElementById('critic').innerHTML = '<span class="critic-text">Waiting for first checkpoint\u2026</span>';
+  document.getElementById('chart').innerHTML = '';
+
+  eventSource = new EventSource('/train?goal=' + encodeURIComponent(goal));
+
+  eventSource.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+
+    if (data.type === 'reward_fn') {
+      document.getElementById('rewardCode').textContent = data.code;
+      setStatus('Training in progress\u2026', 'active');
+      log('Reward function generated');
+    }
+
+    else if (data.type === 'checkpoint') {
+      checkpointCount++;
+      const reward = data.metrics.mean_reward;
+      document.getElementById('mTimestep').textContent = data.timestep.toLocaleString();
+      document.getElementById('mReward').textContent = reward.toFixed(2);
+      document.getElementById('mCheckpoints').textContent = checkpointCount;
+
+      rewardHistory.push({ step: data.timestep, reward: reward });
+      drawChart();
+
+      document.getElementById('gifContainer').innerHTML =
+        '<img src="data:image/gif;base64,' + data.gif + '" alt="Episode recording" />';
+
+      if (data.critic) {
+        const c = data.critic;
+        const cls = c.status === 'continue' ? 'badge-continue' :
+                    c.status === 'intervene' ? 'badge-intervene' : 'badge-stuck';
+        let html = '<span class="critic-badge ' + cls + '">' + c.status.toUpperCase() + '</span>';
+        html += '<p class="critic-text">' + c.reasoning + '</p>';
+        if (c.suggestion) html += '<p class="critic-text critic-suggestion">\u25B6 ' + c.suggestion + '</p>';
+        document.getElementById('critic').innerHTML = html;
+      }
+
+      log('Checkpoint ' + checkpointCount + ' @ step ' + data.timestep + ' \u2014 reward: ' + reward.toFixed(2));
+    }
+
+    else if (data.type === 'done') {
+      setStatus('Training complete', 'done');
+      log('Training finished');
+      document.getElementById('startBtn').disabled = false;
+      eventSource.close();
+    }
+  };
+
+  eventSource.onerror = function() {
+    setStatus('Connection lost', 'error');
+    log('SSE connection error');
+    document.getElementById('startBtn').disabled = false;
+    eventSource.close();
+  };
+}
+
+document.getElementById('goal').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') startTraining();
+});
+</script>
+</body>
+</html>

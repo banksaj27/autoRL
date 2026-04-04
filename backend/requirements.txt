@@ -1,4 +1,4 @@
-gymnasium[box2d]
+pybullet
 stable-baselines3
 anthropic
 fastapi

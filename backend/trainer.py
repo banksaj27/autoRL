@@ -3,11 +3,12 @@ import base64
 import io
 import threading
 
-import gymnasium as gym
 import imageio
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
+
+from envs.walker import PyBulletWalkerEnv
 
 
 class EpisodeRecordCallback(BaseCallback):
@@ -55,18 +56,23 @@ class EpisodeRecordCallback(BaseCallback):
         return True
 
     def _record_episode(self) -> str:
-        render_env = gym.make("BipedalWalker-v3", render_mode="rgb_array")
-        frames = []
-        obs, _ = render_env.reset()
-        done = False
-        while not done:
-            action, _ = self.model.predict(obs, deterministic=True)
-            obs, _, terminated, truncated, _ = render_env.step(action)
-            frame = render_env.render()
-            if frame is not None:
-                frames.append(frame)
-            done = terminated or truncated
-        render_env.close()
+        render_env = PyBulletWalkerEnv(render_mode="rgb_array")
+        try:
+            frames = []
+            obs, _ = render_env.reset()
+            done = False
+            while not done:
+                action, _ = self.model.predict(obs, deterministic=True)
+                obs, _, terminated, truncated, _ = render_env.step(action)
+                frame = render_env.render()
+                if frame is not None:
+                    frames.append(frame)
+                done = terminated or truncated
+        finally:
+            render_env.close()
+
+        if not frames:
+            frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
 
         buf = io.BytesIO()
         imageio.mimwrite(buf, frames, format="GIF", duration=33, loop=0)
