@@ -19,6 +19,8 @@ from envs.walker import PyBulletWalkerEnv
 class EpisodeRecordCallback(BaseCallback):
     CHECKPOINT_INTERVAL = 100_000
     PROGRESS_INTERVAL = 2_000
+    EARLY_PREVIEW_INTERVAL = 20_000   # fire a preview every 20K steps …
+    EARLY_PREVIEW_UNTIL = 100_000     # … but only during the first 100K
     BEHAVIOR_KEYS = [
         "x_position", "forward_velocity", "lateral_velocity",
         "height", "uprightness", "energy", "angular_velocity_mag",
@@ -42,6 +44,22 @@ class EpisodeRecordCallback(BaseCallback):
     def request_stop(self):
         self._stop = True
         self.continue_event.set()
+
+    def _on_training_start(self) -> None:
+        """Record one episode with the freshly-initialised (random) policy."""
+        try:
+            video_b64, video_type, _ = self._record_episode()
+            asyncio.run_coroutine_threadsafe(
+                self.queue.put({
+                    "type": "preview",
+                    "timestep": 0,
+                    "video": video_b64,
+                    "video_type": video_type,
+                }),
+                self.loop,
+            )
+        except Exception as exc:
+            print(f"[preview T=0 ERROR] {exc}")
 
     def _on_step(self) -> bool:
         if self._stop:
@@ -77,6 +95,26 @@ class EpisodeRecordCallback(BaseCallback):
                 self._episode_lengths.append(self._current_ep_len)
                 self._current_ep_return = 0.0
                 self._current_ep_len = 0
+
+        # Fire a lightweight preview during the first 100 K steps (no critic, no blocking).
+        # Skip the T=100K tick — that falls through to the full checkpoint below.
+        if (
+            0 < self.num_timesteps < self.EARLY_PREVIEW_UNTIL
+            and self.num_timesteps % self.EARLY_PREVIEW_INTERVAL == 0
+        ):
+            try:
+                video_b64, video_type, _ = self._record_episode()
+                asyncio.run_coroutine_threadsafe(
+                    self.queue.put({
+                        "type": "preview",
+                        "timestep": int(self.num_timesteps),
+                        "video": video_b64,
+                        "video_type": video_type,
+                    }),
+                    self.loop,
+                )
+            except Exception as exc:
+                print(f"[preview T={self.num_timesteps} ERROR] {exc}")
 
         if self.num_timesteps > 0 and self.num_timesteps % self.CHECKPOINT_INTERVAL == 0:
             video_b64, video_type, critic_frames = self._record_episode()

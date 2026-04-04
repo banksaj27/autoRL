@@ -101,6 +101,13 @@ async def train(goal: str):
                             yield f"data: {json.dumps(fwd)}\n\n"
                             continue
 
+                        if event["type"] == "preview":
+                            fwd = dict(event)
+                            fwd["timestep"] = event["timestep"] + task_timestep_offset
+                            fwd["task_id"] = task.id
+                            yield f"data: {json.dumps(fwd)}\n\n"
+                            continue
+
                         # ── checkpoint ─────────────────────────────────────
                         global_ts = event["timestep"] + task_timestep_offset
                         checkpoint_entry = {
