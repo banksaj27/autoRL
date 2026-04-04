@@ -61,23 +61,54 @@
 
     .divider      { border: none; border-top: 1px solid var(--border); }
 
-    /* NAV */
+    /* NAV — same column grid as #app so vertical rules line up with panels */
     #nav {
       position: fixed; top: 0; left: 0; right: 0;
       height: var(--nav-h);
       background: var(--black);
       border-bottom: 1px solid var(--border);
-      display: flex; align-items: stretch; z-index: 100;
+      display: grid;
+      grid-template-columns: var(--col-l) 1fr var(--col-r);
+      align-items: stretch;
+      z-index: 100;
     }
+    /* Same width as #app left column so nav vertical rules line up with panel borders */
     .nav__logo {
-      display: flex; align-items: center; padding: 0 20px;
-      border-right: 1px solid var(--border); min-width: 180px; gap: 10px;
-      cursor: default; user-select: none;
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      border-right: 1px solid var(--border);
+      width: var(--col-l);
+      min-width: var(--col-l);
+      max-width: var(--col-l);
+      flex-shrink: 0;
+      box-sizing: border-box;
+      gap: 12px;
+      cursor: default;
+      user-select: none;
     }
-    .nav__logo-mark { width: 8px; height: 8px; background: var(--white); display: inline-block; flex-shrink: 0; }
-    .nav__logo-text { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--white); font-weight: 700; }
+    .nav__logo-mark {
+      width: 11px;
+      height: 11px;
+      background: var(--white);
+      display: inline-block;
+      flex-shrink: 0;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+    }
+    .nav__logo-text {
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ffffff;
+      font-weight: 800;
+    }
 
-    .nav__tabs { display: flex; align-items: stretch; flex: 1; }
+    .nav__tabs {
+      display: flex;
+      align-items: stretch;
+      min-width: 0;
+      box-sizing: border-box;
+    }
     .nav__tab {
       display: flex; align-items: center; padding: 0 22px;
       border-right: 1px solid var(--border);
@@ -88,9 +119,21 @@
     .nav__tab:hover { color: var(--ghost); background: var(--surface); }
     .nav__tab.active { color: var(--white); border-bottom: 1px solid var(--white); }
 
+    .nav__rail {
+      display: flex;
+      align-items: stretch;
+      min-width: 0;
+      border-left: 1px solid var(--border);
+      box-sizing: border-box;
+    }
     .nav__status {
-      display: flex; align-items: center; padding: 0 20px; gap: 8px;
-      border-left: 1px solid var(--border); margin-left: auto;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      padding: 0 12px 0 18px;
+      box-sizing: border-box;
     }
     /* Green (or state-colored) motion signal beside status text */
     .status-signal {
@@ -154,8 +197,9 @@
       display: flex;
       align-items: center;
       gap: 2px;
-      padding: 0 12px 0 10px;
-      border-left: 1px solid var(--border);
+      flex-shrink: 0;
+      padding: 0 10px 0 14px;
+      box-sizing: border-box;
     }
     .nav-icon-btn {
       display: flex;
@@ -168,14 +212,177 @@
       background: transparent;
       color: rgba(255, 255, 255, 0.45);
       cursor: pointer;
-      border-radius: 4px;
-      transition: color 0.15s, background 0.15s;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s, transform 0.12s ease, box-shadow 0.2s ease;
     }
     .nav-icon-btn:hover {
       color: rgba(255, 255, 255, 0.92);
       background: rgba(255, 255, 255, 0.06);
     }
+    .nav-icon-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .nav-icon-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+    }
+    /* Active panel indicator — neutral, no blue pulse */
+    .nav-icon-btn.nav-icon-btn--selected {
+      color: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+    }
+    .nav-icon-btn.nav-icon-btn--selected:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .nav-icon-btn.nav-icon-btn--selected:active {
+      transform: scale(0.94);
+    }
     .nav-icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+    /* Profile / Settings slide-in panels (after-click interfaces) */
+    .nav-sheet-backdrop {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: var(--nav-h);
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 110;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .nav-sheet-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .nav-sheet {
+      position: fixed;
+      top: var(--nav-h);
+      right: 0;
+      width: min(400px, 100vw);
+      height: calc(100vh - var(--nav-h));
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45);
+      transform: translateX(105%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-sheet.is-open {
+      transform: translateX(0);
+    }
+    .nav-sheet__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .nav-sheet__head .label--bright {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .nav-sheet__close {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border-mid);
+      background: transparent;
+      color: var(--ghost);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .nav-sheet__close:hover {
+      color: var(--white);
+      border-color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .nav-sheet__body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+      line-height: 1.65;
+    }
+    .nav-sheet__section {
+      margin-bottom: 22px;
+    }
+    .nav-sheet__section-title {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      margin-bottom: 10px;
+    }
+    .nav-sheet__row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .nav-sheet__row:last-child { border-bottom: none; }
+    .nav-sheet__k { color: rgba(255, 255, 255, 0.4); }
+    .nav-sheet__v { color: rgba(255, 255, 255, 0.85); text-align: right; }
+    .nav-sheet__hint {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      background: #0a0a0a;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.45);
+      letter-spacing: 0.03em;
+    }
+    .nav-sheet__toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .nav-sheet__toggle:last-of-type { border-bottom: none; }
+    .nav-sheet__switch {
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border-mid);
+      background: #1a1a1a;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .nav-sheet__switch::after {
+      content: '';
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ghost);
+      top: 2px;
+      left: 3px;
+      transition: transform 0.2s ease, background 0.2s;
+    }
+    .nav-sheet__switch.is-on {
+      background: rgba(57, 255, 20, 0.12);
+      border-color: rgba(57, 255, 20, 0.35);
+    }
+    .nav-sheet__switch.is-on::after {
+      transform: translateX(16px);
+      background: var(--green);
+    }
 
     /* LAYOUT */
     #app {
@@ -702,23 +909,75 @@
     <div class="nav__tab active" id="tab-simulation" onclick="switchTab('simulation')">Training</div>
     <div class="nav__tab" id="tab-reward-engine" onclick="switchTab('reward-engine')">Reward Function</div>
   </div>
-  <div class="nav__status">
-    <span class="status-text" id="status-text">READY</span>
-    <div class="status-signal status-signal--ready" id="status-signal" aria-hidden="true">
-      <span class="status-signal__bar"></span>
-      <span class="status-signal__bar"></span>
-      <span class="status-signal__bar"></span>
+  <div class="nav__rail">
+    <div class="nav__status">
+      <span class="status-text" id="status-text">READY</span>
+      <div class="status-signal status-signal--ready" id="status-signal" aria-hidden="true">
+        <span class="status-signal__bar"></span>
+        <span class="status-signal__bar"></span>
+        <span class="status-signal__bar"></span>
+      </div>
+    </div>
+    <div class="nav__actions">
+      <button type="button" class="nav-icon-btn" id="nav-btn-profile" title="Profile" aria-label="Profile" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      </button>
+      <button type="button" class="nav-icon-btn" id="nav-btn-settings" title="Settings" aria-label="Settings" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/></svg>
+      </button>
     </div>
   </div>
-  <div class="nav__actions">
-    <button type="button" class="nav-icon-btn" id="nav-btn-profile" title="Profile" aria-label="Profile">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-    </button>
-    <button type="button" class="nav-icon-btn" id="nav-btn-settings" title="Settings" aria-label="Settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/></svg>
-    </button>
-  </div>
 </nav>
+
+<!-- Profile / Settings: interfaces shown after clicking nav icons -->
+<div id="nav-sheet-backdrop" class="nav-sheet-backdrop" aria-hidden="true"></div>
+
+<aside id="nav-sheet-profile" class="nav-sheet" aria-hidden="true" aria-labelledby="nav-sheet-profile-title">
+  <div class="nav-sheet__head">
+    <span class="label label--bright" id="nav-sheet-profile-title">Profile</span>
+    <button type="button" class="nav-sheet__close" id="nav-sheet-profile-close" aria-label="Close profile">×</button>
+  </div>
+  <div class="nav-sheet__body">
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Operator</div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Display name</span><span class="nav-sheet__v">Local operator</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Session</span><span class="nav-sheet__v" id="nav-profile-session">browser</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Role</span><span class="nav-sheet__v">train / evaluate</span></div>
+    </div>
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Run snapshot</div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">API</span><span class="nav-sheet__v">Anthropic</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Environment</span><span class="nav-sheet__v">PyBullet walker</span></div>
+    </div>
+    <p class="nav-sheet__hint" id="nav-profile-reaction">Click <strong style="color:rgba(255,255,255,0.65)">Profile</strong> again to close this panel.</p>
+  </div>
+</aside>
+
+<aside id="nav-sheet-settings" class="nav-sheet" aria-hidden="true" aria-labelledby="nav-sheet-settings-title">
+  <div class="nav-sheet__head">
+    <span class="label label--bright" id="nav-sheet-settings-title">Settings</span>
+    <button type="button" class="nav-sheet__close" id="nav-sheet-settings-close" aria-label="Close settings">×</button>
+  </div>
+  <div class="nav-sheet__body">
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Interface</div>
+      <div class="nav-sheet__toggle">
+        <span>Compact metrics column</span>
+        <button type="button" class="nav-sheet__switch" id="nav-set-toggle-compact" aria-pressed="false" aria-label="Toggle compact metrics"></button>
+      </div>
+      <div class="nav-sheet__toggle">
+        <span>Show checkpoint toast log</span>
+        <button type="button" class="nav-sheet__switch is-on" id="nav-set-toggle-toast" aria-pressed="true" aria-label="Toggle checkpoint log"></button>
+      </div>
+    </div>
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Connection</div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Backend</span><span class="nav-sheet__v">same origin</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">SSE endpoint</span><span class="nav-sheet__v">/train</span></div>
+    </div>
+    <p class="nav-sheet__hint" id="nav-settings-reaction">Click <strong style="color:rgba(255,255,255,0.65)">Settings</strong> again to close this panel.</p>
+  </div>
+</aside>
 
 <div id="app">
 
@@ -1450,6 +1709,96 @@ function exportCSV() {
   log('Exported CSV metrics', 'ok');
 }
 
+/* ── NAV ICONS + Profile / Settings sheets ───────────────────────── */
+function setupNavIconButtons() {
+  const profileBtn = document.getElementById('nav-btn-profile');
+  const settingsBtn = document.getElementById('nav-btn-settings');
+  const buttons = [profileBtn, settingsBtn].filter(Boolean);
+  const backdrop = document.getElementById('nav-sheet-backdrop');
+  const sheetProfile = document.getElementById('nav-sheet-profile');
+  const sheetSettings = document.getElementById('nav-sheet-settings');
+  const closeProfile = document.getElementById('nav-sheet-profile-close');
+  const closeSettings = document.getElementById('nav-sheet-settings-close');
+  const profileReaction = document.getElementById('nav-profile-reaction');
+  const settingsReaction = document.getElementById('nav-settings-reaction');
+
+  let openSheet = null; // 'profile' | 'settings' | null
+
+  function setSelected(btn) {
+    buttons.forEach(b => {
+      const on = btn != null && b === btn;
+      b.classList.toggle('nav-icon-btn--selected', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function stampReaction(el, label) {
+    if (!el) return;
+    const t = new Date().toLocaleTimeString(undefined, { hour12: false });
+    el.innerHTML =
+      '<strong style="color:rgba(255,255,255,0.88)">Opened ' + label + '</strong> — ' + t +
+      '<br><span style="opacity:0.85">Click the same nav icon again to close.</span>';
+  }
+
+  function closeSheets() {
+    openSheet = null;
+    backdrop.classList.remove('is-open');
+    backdrop.setAttribute('aria-hidden', 'true');
+    sheetProfile.classList.remove('is-open');
+    sheetSettings.classList.remove('is-open');
+    sheetProfile.setAttribute('aria-hidden', 'true');
+    sheetSettings.setAttribute('aria-hidden', 'true');
+    setSelected(null);
+  }
+
+  function openSheetKind(kind) {
+    openSheet = kind;
+    backdrop.classList.add('is-open');
+    backdrop.setAttribute('aria-hidden', 'false');
+    sheetProfile.classList.toggle('is-open', kind === 'profile');
+    sheetSettings.classList.toggle('is-open', kind === 'settings');
+    sheetProfile.setAttribute('aria-hidden', kind === 'profile' ? 'false' : 'true');
+    sheetSettings.setAttribute('aria-hidden', kind === 'settings' ? 'false' : 'true');
+    if (kind === 'profile') {
+      stampReaction(profileReaction, 'Profile');
+      setSelected(profileBtn);
+    } else {
+      stampReaction(settingsReaction, 'Settings');
+      setSelected(settingsBtn);
+    }
+  }
+
+  function onIconClick(btn, kind) {
+    if (openSheet === kind) {
+      closeSheets();
+      return;
+    }
+    openSheetKind(kind);
+  }
+
+  profileBtn.addEventListener('click', () => onIconClick(profileBtn, 'profile'));
+  settingsBtn.addEventListener('click', () => onIconClick(settingsBtn, 'settings'));
+
+  backdrop.addEventListener('click', closeSheets);
+  closeProfile.addEventListener('click', closeSheets);
+  closeSettings.addEventListener('click', closeSheets);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openSheet) {
+      e.preventDefault();
+      closeSheets();
+    }
+  });
+
+  /* Demo toggles in Settings sheet (visual only) */
+  document.querySelectorAll('.nav-sheet__switch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      sw.classList.toggle('is-on');
+      sw.setAttribute('aria-pressed', sw.classList.contains('is-on') ? 'true' : 'false');
+    });
+  });
+}
+
 /* ── UTILS ───────────────────────────────────────────────────────── */
 function fmtNum(n) {
   if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
@@ -1461,6 +1810,7 @@ function fmtNum(n) {
 window.addEventListener('load', () => {
   setupCanvas();
   setupSparklines();
+  setupNavIconButtons();
 
   const ta = document.getElementById('cmd-input');
   const sendBtn = document.getElementById('cmd-send-btn');
