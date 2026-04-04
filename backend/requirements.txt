@@ -1,5 +1,5 @@
-# PyBullet: use CPython 3.11 or 3.12 on macOS so pip gets a binary wheel.
-# Python 3.13+ often has no wheel and triggers a from-source build that can fail.
+# PyBullet: use CPython 3.11 or 3.12 so pip gets a wheel (see install.sh).
+# Raw `pip install -r` on Python 3.13+ often compiles from source and fails with clang.
 pybullet>=3.2.5,<4
 stable-baselines3
 anthropic
