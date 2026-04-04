@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from agent import generate_reward_function, parse_reward_function
 from critic import evaluate_checkpoint
 from envs.walker import CustomRewardWrapper, PyBulletWalkerEnv
+from planner import analyze_goal
 from trainer import EpisodeRecordCallback, run_training
 
 app = FastAPI()
@@ -33,7 +34,12 @@ async def index():
 @app.get("/train")
 async def train(goal: str):
     async def event_stream():
-        code = await asyncio.to_thread(generate_reward_function, goal)
+        # Step 1: decompose the goal into a structured spec
+        spec = await asyncio.to_thread(analyze_goal, goal)
+        yield f"data: {json.dumps({'type': 'goal_spec', **spec.to_dict()})}\n\n"
+
+        # Step 2: generate initial reward function from the structured spec
+        code = await asyncio.to_thread(generate_reward_function, spec)
         yield f"data: {json.dumps({'type': 'reward_fn', 'code': code})}\n\n"
 
         reward_fn = parse_reward_function(code)
@@ -65,13 +71,15 @@ async def train(goal: str):
                 }
             )
 
+            # Critic evaluates against the structured spec, not just a raw string
             critic_response = await asyncio.to_thread(
-                evaluate_checkpoint, goal, metrics_history
+                evaluate_checkpoint, spec, metrics_history
             )
             event["critic"] = critic_response
 
             if critic_response.get("status") in ("intervene", "stuck"):
-                new_code = await asyncio.to_thread(generate_reward_function, goal)
+                # Regenerate using the same spec — preserves the goal understanding
+                new_code = await asyncio.to_thread(generate_reward_function, spec)
                 yield f"data: {json.dumps({'type': 'reward_fn', 'code': new_code})}\n\n"
                 new_fn = parse_reward_function(new_code)
                 new_env = CustomRewardWrapper(PyBulletWalkerEnv(), new_fn)
