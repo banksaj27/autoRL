@@ -158,15 +158,16 @@ class EpisodeRecordCallback(BaseCallback):
         mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
 
         # ── JPEG frames for critic (sampled from raw numpy arrays) ───────────
-        n = 8
+        # 5 frames at quality=55, half-resolution → well under 500 KB total
+        from PIL import Image as PILImage
+        n = 5
         total = len(frames)
         indices = sorted({int(round(i * (total - 1) / max(n - 1, 1))) for i in range(n)})
         critic_frames = []
         for idx in indices:
-            from PIL import Image as PILImage
-            img = PILImage.fromarray(frames[idx])
+            img = PILImage.fromarray(frames[idx]).resize((240, 180), PILImage.BILINEAR)
             jbuf = io.BytesIO()
-            img.save(jbuf, format="JPEG", quality=75)
+            img.save(jbuf, format="JPEG", quality=55)
             jbuf.seek(0)
             critic_frames.append(base64.b64encode(jbuf.read()).decode("utf-8"))
 

@@ -97,11 +97,20 @@ async def train(goal: str):
 
                     event["phase"] = phase
 
-                    # Pass raw JPEG frames (not the encoded video) to the critic
-                    # so it gets clean, unambiguous images of the full episode arc.
-                    critic_response = await asyncio.to_thread(
-                        evaluate_checkpoint, spec, metrics_history, event.get("critic_frames")
-                    )
+                    # Call the critic — if it fails for any reason (API error,
+                    # bad JSON, timeout) default to "continue" so training never
+                    # stalls waiting for a continue_event that never gets set.
+                    try:
+                        critic_response = await asyncio.to_thread(
+                            evaluate_checkpoint, spec, metrics_history, event.get("critic_frames")
+                        )
+                    except Exception as critic_err:
+                        print(f"[critic ERROR] {critic_err} — defaulting to continue")
+                        critic_response = {
+                            "status": "continue",
+                            "reasoning": f"Critic call failed ({critic_err}), defaulting to continue.",
+                            "suggestion": "",
+                        }
                     event["critic"] = critic_response
 
                     # Strip internal fields before sending to frontend —
