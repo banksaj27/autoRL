@@ -71,9 +71,9 @@ async def train(goal: str):
                 }
             )
 
-            # Critic evaluates against the structured spec, not just a raw string
+            # Critic evaluates the GIF visually + metrics trend
             critic_response = await asyncio.to_thread(
-                evaluate_checkpoint, spec, metrics_history
+                evaluate_checkpoint, spec, metrics_history, event.get("gif")
             )
             event["critic"] = critic_response
 
