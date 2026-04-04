@@ -388,7 +388,7 @@ class PyBulletWalkerEnv(gym.Env):
             physicsClientId=cid,
         )
         proj_matrix = p.computeProjectionMatrixFOV(
-            fov=60, aspect=480 / 360, nearVal=0.1, farVal=100.0,
+            fov=90, aspect=480 / 360, nearVal=0.1, farVal=100.0,
             physicsClientId=cid,
         )
         _, _, rgba, _, _ = p.getCameraImage(

@@ -175,7 +175,148 @@
       color: rgba(255, 255, 255, 0.92);
       background: rgba(255, 255, 255, 0.06);
     }
+    .nav-icon-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .nav-icon-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+    }
+    .nav-icon-btn.nav-icon-btn--selected {
+      color: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+    }
+    .nav-icon-btn.nav-icon-btn--selected:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .nav-icon-btn.nav-icon-btn--selected:active {
+      transform: scale(0.94);
+    }
     .nav-icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+    /* Profile / Settings slide-in panels */
+    .nav-sheet-backdrop {
+      position: fixed;
+      left: 0; right: 0;
+      top: var(--nav-h); bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 110;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .nav-sheet-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .nav-sheet {
+      position: fixed;
+      top: var(--nav-h); right: 0;
+      width: min(400px, 100vw);
+      height: calc(100vh - var(--nav-h));
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45);
+      transform: translateX(105%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-sheet.is-open { transform: translateX(0); }
+    .nav-sheet__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .nav-sheet__head .label--bright {
+      font-size: 12px; font-weight: 600;
+      letter-spacing: 0.14em;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .nav-sheet__close {
+      width: 32px; height: 32px;
+      border: 1px solid var(--border-mid);
+      background: transparent;
+      color: var(--ghost);
+      font-size: 18px; line-height: 1;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .nav-sheet__close:hover {
+      color: var(--white);
+      border-color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .nav-sheet__body {
+      flex: 1; overflow-y: auto; padding: 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+      line-height: 1.65;
+    }
+    .nav-sheet__section { margin-bottom: 22px; }
+    .nav-sheet__section-title {
+      font-size: 10px; letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      margin-bottom: 10px;
+    }
+    .nav-sheet__row {
+      display: flex; justify-content: space-between;
+      gap: 12px; padding: 8px 0;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .nav-sheet__row:last-child { border-bottom: none; }
+    .nav-sheet__k { color: rgba(255, 255, 255, 0.4); }
+    .nav-sheet__v { color: rgba(255, 255, 255, 0.85); text-align: right; }
+    .nav-sheet__hint {
+      margin-top: 16px; padding: 12px;
+      border: 1px solid var(--border);
+      background: #0a0a0a;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.45);
+      letter-spacing: 0.03em;
+    }
+    .nav-sheet__toggle {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .nav-sheet__toggle:last-of-type { border-bottom: none; }
+    .nav-sheet__switch {
+      width: 40px; height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border-mid);
+      background: #1a1a1a;
+      position: relative; cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .nav-sheet__switch::after {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--ghost);
+      top: 2px; left: 3px;
+      transition: transform 0.2s ease, background 0.2s;
+    }
+    .nav-sheet__switch.is-on {
+      background: rgba(57, 255, 20, 0.12);
+      border-color: rgba(57, 255, 20, 0.35);
+    }
+    .nav-sheet__switch.is-on::after {
+      transform: translateX(16px);
+      background: var(--green);
+    }
 
     /* LAYOUT */
     #app {
@@ -332,7 +473,7 @@
     #media-layer {
       position: absolute; inset: 0; display: flex;
       align-items: center; justify-content: center;
-      pointer-events: none;
+      pointer-events: none; z-index: 3;
     }
     #media-layer video, #media-layer img {
       max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: auto;
@@ -369,6 +510,37 @@
     .timeline-track { flex: 1; height: 2px; background: var(--border); position: relative; }
     .timeline-fill  { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); transition: width 0.3s linear; }
     .timeline-head  { position: absolute; top: 50%; width: 8px; height: 8px; background: var(--white); transform: translate(-50%,-50%); transition: left 0.3s linear; }
+
+    /* CHECKPOINT SCRUBBER */
+    .checkpoint-scrubber {
+      display: flex; align-items: center; gap: 14px; padding: 0 18px;
+      height: 36px; border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+    .checkpoint-scrubber input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 2px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+    .checkpoint-scrubber input[type="range"]:disabled { opacity: 0.35; cursor: default; }
+    .checkpoint-scrubber input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px; height: 10px;
+      background: var(--white);
+      border: none;
+      border-radius: 0;
+      cursor: pointer;
+    }
+    .checkpoint-scrubber input[type="range"]::-moz-range-thumb {
+      width: 10px; height: 10px;
+      background: var(--white);
+      border: none;
+      border-radius: 0;
+      cursor: pointer;
+    }
 
     /* COMMAND INPUT — primary chat area */
     .cmd-section { border-bottom: 1px solid var(--border); padding: 18px 14px 14px; }
@@ -473,27 +645,14 @@
     .cmd-send svg { width: 10px; height: 10px; fill: #9a9a9a; }
     .cmd-send:hover svg { fill: #ccc; }
 
-    .cmd-suggestions { margin-top: 12px; display: flex; flex-direction: column; }
-    .cmd-suggestion {
-      display: flex; align-items: baseline; gap: 10px;
-      padding: 7px 2px; border-bottom: 1px solid #1a1a1a;
-      cursor: pointer; transition: background 0.1s;
-    }
-    .cmd-suggestion:last-child { border-bottom: none; }
-    .cmd-suggestion:hover { background: #161616; }
-    .cmd-suggestion:hover .sug-text { color: rgba(255, 255, 255, 0.72); }
-    .sug-arrow { font-size: 10px; color: rgba(255, 255, 255, 0.35); flex-shrink: 0; transition: color 0.1s; }
-    .cmd-suggestion:hover .sug-arrow { color: rgba(255, 255, 255, 0.55); }
-    .sug-text { font-size: 12px; color: rgba(255, 255, 255, 0.52); font-family: var(--font-mono); line-height: 1.55; transition: color 0.1s; }
-    .sug-text em { font-style: normal; color: rgba(255, 255, 255, 0.45); }
-    .cmd-suggestions-label {
+
+    /* SUBTASKS SECTION */
+    #subtasks-section { padding: 14px 16px 14px; border-bottom: 1px solid var(--border); }
+    #subtasks-section .panel__header .label--bright {
       font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.11em;
-      text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.76);
-      margin-bottom: 10px;
-      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.8);
     }
 
     /* GOAL SPEC / CURRICULUM */
@@ -681,6 +840,40 @@
       line-height: 1.8; padding: 20px 22px; white-space: pre; min-height: 100%;
     }
 
+    /* TASK DECOMPOSITION ITEMS */
+    .task-item {
+      padding: 8px 0 8px 10px;
+      border-left: 2px solid var(--border);
+      margin: 6px 0;
+      transition: border-color 0.2s;
+    }
+    .task-item--active {
+      border-left-color: var(--white);
+    }
+    .task-item--done {
+      border-left-color: var(--muted);
+      opacity: 0.5;
+    }
+    .task-item__head {
+      display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px;
+    }
+    .task-item__num {
+      font-size: 10px; color: var(--dim); flex-shrink: 0; font-family: var(--font-mono);
+    }
+    .task-item__name {
+      font-size: 12px; color: rgba(255,255,255,0.82); font-family: var(--font-mono);
+    }
+    .task-item--active .task-item__name { color: var(--white); }
+    .task-item--done  .task-item__name { color: var(--ghost); }
+    .task-item__desc {
+      font-size: 11px; color: rgba(255,255,255,0.48); line-height: 1.5;
+    }
+    .task-item__focus {
+      font-size: 10px; color: var(--dim); margin-top: 3px;
+      letter-spacing: 0.04em; font-family: var(--font-mono);
+    }
+    .task-item--active .task-item__focus { color: var(--ghost); }
+
     [data-tip] { position: relative; }
     [data-tip]:hover::after {
       content: attr(data-tip); position: absolute; bottom: calc(100% + 6px);
@@ -704,21 +897,65 @@
   </div>
   <div class="nav__status">
     <span class="status-text" id="status-text">READY</span>
-    <div class="status-signal status-signal--ready" id="status-signal" aria-hidden="true">
-      <span class="status-signal__bar"></span>
-      <span class="status-signal__bar"></span>
-      <span class="status-signal__bar"></span>
-    </div>
   </div>
   <div class="nav__actions">
-    <button type="button" class="nav-icon-btn" id="nav-btn-profile" title="Profile" aria-label="Profile">
+    <button type="button" class="nav-icon-btn" id="nav-btn-profile" title="Profile" aria-label="Profile" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
     </button>
-    <button type="button" class="nav-icon-btn" id="nav-btn-settings" title="Settings" aria-label="Settings">
+    <button type="button" class="nav-icon-btn" id="nav-btn-settings" title="Settings" aria-label="Settings" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/></svg>
     </button>
   </div>
 </nav>
+
+<div id="nav-sheet-backdrop" class="nav-sheet-backdrop" aria-hidden="true"></div>
+
+<aside id="nav-sheet-profile" class="nav-sheet" aria-hidden="true" aria-labelledby="nav-sheet-profile-title">
+  <div class="nav-sheet__head">
+    <span class="label label--bright" id="nav-sheet-profile-title">Profile</span>
+    <button type="button" class="nav-sheet__close" id="nav-sheet-profile-close" aria-label="Close profile">&times;</button>
+  </div>
+  <div class="nav-sheet__body">
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Operator</div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Display name</span><span class="nav-sheet__v">Local operator</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Session</span><span class="nav-sheet__v" id="nav-profile-session">browser</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Role</span><span class="nav-sheet__v">train / evaluate</span></div>
+    </div>
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Run snapshot</div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">API</span><span class="nav-sheet__v">Anthropic</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Environment</span><span class="nav-sheet__v">PyBullet walker</span></div>
+    </div>
+    <p class="nav-sheet__hint" id="nav-profile-reaction">Click <strong style="color:rgba(255,255,255,0.65)">Profile</strong> again to close this panel.</p>
+  </div>
+</aside>
+
+<aside id="nav-sheet-settings" class="nav-sheet" aria-hidden="true" aria-labelledby="nav-sheet-settings-title">
+  <div class="nav-sheet__head">
+    <span class="label label--bright" id="nav-sheet-settings-title">Settings</span>
+    <button type="button" class="nav-sheet__close" id="nav-sheet-settings-close" aria-label="Close settings">&times;</button>
+  </div>
+  <div class="nav-sheet__body">
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Interface</div>
+      <div class="nav-sheet__toggle">
+        <span>Compact metrics column</span>
+        <button type="button" class="nav-sheet__switch" id="nav-set-toggle-compact" aria-pressed="false" aria-label="Toggle compact metrics"></button>
+      </div>
+      <div class="nav-sheet__toggle">
+        <span>Show checkpoint toast log</span>
+        <button type="button" class="nav-sheet__switch is-on" id="nav-set-toggle-toast" aria-pressed="true" aria-label="Toggle checkpoint log"></button>
+      </div>
+    </div>
+    <div class="nav-sheet__section">
+      <div class="nav-sheet__section-title">Connection</div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">Backend</span><span class="nav-sheet__v">same origin</span></div>
+      <div class="nav-sheet__row"><span class="nav-sheet__k">SSE endpoint</span><span class="nav-sheet__v">/train</span></div>
+    </div>
+    <p class="nav-sheet__hint" id="nav-settings-reaction">Click <strong style="color:rgba(255,255,255,0.65)">Settings</strong> again to close this panel.</p>
+  </div>
+</aside>
 
 <div id="app">
 
@@ -747,8 +984,14 @@
             </button>
           </div>
         </div>
-        <div class="cmd-suggestions" id="cmd-suggestions">
-          <div class="cmd-suggestions-label">suggestions</div>
+      </div>
+
+      <div id="subtasks-section">
+        <div class="panel__header" style="margin-bottom:8px">
+          <span class="label label--bright">Sub-tasks</span>
+        </div>
+        <div id="subtasks-list">
+          <div class="curriculum-empty">— awaiting goal —</div>
         </div>
       </div>
 
@@ -817,6 +1060,11 @@
         <div class="timeline-head" id="timeline-head" style="left:0%"></div>
       </div>
       <span class="label" id="playback-time" style="min-width:100px;text-align:right">0 / 20M</span>
+    </div>
+    <div class="checkpoint-scrubber" id="checkpoint-scrubber">
+      <span class="label" style="min-width:64px">Checkpoint</span>
+      <input type="range" id="checkpoint-slider" min="0" max="0" value="0" disabled />
+      <span class="label" id="checkpoint-slider-label" style="min-width:100px;text-align:right">— / —</span>
     </div>
 
   </div>
@@ -953,6 +1201,7 @@ const state = {
   status: 'idle',
   goal: '',
   checkpoints: [],
+  checkpointMedia: [],
   criticFeed: [],
   rewardCurve: [],
   currentRewardCode: null,
@@ -983,7 +1232,7 @@ function connectSSE(goal) {
 
   Object.assign(state, {
     status: 'training', goal,
-    checkpoints: [], criticFeed: [], rewardCurve: [],
+    checkpoints: [], checkpointMedia: [], criticFeed: [], rewardCurve: [],
     currentRewardCode: null, rewardVersion: 0,
     totalTimesteps: 0, totalRewrites: 0, checkpointCount: 0, lastBehavior: null,
   });
@@ -993,6 +1242,7 @@ function connectSSE(goal) {
   document.getElementById('env-tag-display').textContent = 'GOAL: ' + goalShown;
   document.getElementById('toolbar-goal').textContent = goalShown;
   document.getElementById('sim-state-tag').textContent = 'STATUS: CONNECTING';
+  document.getElementById('subtasks-list').innerHTML = '<div class="curriculum-empty">— analyzing goal —</div>';
   document.getElementById('curriculum-list').innerHTML = '<div class="curriculum-empty">— analyzing goal —</div>';
   document.getElementById('critic-feed-scroll').innerHTML = '<div class="critic-empty">— no verdicts yet —</div>';
   document.getElementById('reward-breakdown').innerHTML = '<div class="metric-placeholder">— awaiting checkpoint —</div>';
@@ -1006,6 +1256,7 @@ function connectSSE(goal) {
   document.getElementById('timeline-fill').style.width = '0%';
   document.getElementById('timeline-head').style.left = '0%';
   document.getElementById('media-layer').innerHTML = '';
+  resetCheckpointSlider();
   drawIdle();
 
   log('Connecting to /train?goal=' + goal.slice(0, 40) + '...', 'info');
@@ -1032,34 +1283,103 @@ function connectSSE(goal) {
 
 function routeEvent(ev) {
   switch (ev.type) {
-    case 'goal_spec':  onGoalSpec(ev); break;
-    case 'reward_fn':  onRewardFn(ev); break;
-    case 'progress':   onProgress(ev); break;
-    case 'checkpoint': onCheckpoint(ev); break;
-    case 'done':       onDone(ev); break;
-    case 'error':      onError(ev); break;
+    case 'goal_spec':          onGoalSpec(ev); break;
+    case 'task_decomposition': onTaskDecomposition(ev); break; /* legacy: second SSE from old backends */
+    case 'task_start':         onTaskStart(ev); break;
+    case 'task_complete':      onTaskComplete(ev); break;
+    case 'reward_fn':          onRewardFn(ev); break;
+    case 'progress':           onProgress(ev); break;
+    case 'checkpoint':         onCheckpoint(ev); break;
+    case 'done':               onDone(ev); break;
+    case 'error':              onError(ev); break;
     default: log('Unknown event: ' + ev.type, 'warn');
   }
 }
 
 /* ── EVENT HANDLERS ──────────────────────────────────────────────── */
+function escapeHtml(s) {
+  if (s == null || s === undefined) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function onGoalSpec(ev) {
   const el = document.getElementById('curriculum-list');
-  let html = '<div class="goal-item goal-item--objective"><span class="goal-item__icon">◆</span>' + ev.objective + '</div>';
+  let html =
+    '<div class="goal-item goal-item--objective"><span class="goal-item__icon">◆</span>'
+    + escapeHtml(ev.objective) + '</div>';
   if (ev.success_criteria && ev.success_criteria.length) {
     html += '<div class="goal-section-label">Success Criteria</div>';
-    ev.success_criteria.forEach(c => { html += '<div class="goal-item"><span class="goal-item__icon">✓</span>' + c + '</div>'; });
+    ev.success_criteria.forEach(c => {
+      html += '<div class="goal-item"><span class="goal-item__icon">✓</span>' + escapeHtml(c) + '</div>';
+    });
   }
   if (ev.constraints && ev.constraints.length) {
     html += '<div class="goal-section-label">Constraints</div>';
-    ev.constraints.forEach(c => { html += '<div class="goal-item"><span class="goal-item__icon">✗</span>' + c + '</div>'; });
+    ev.constraints.forEach(c => {
+      html += '<div class="goal-item"><span class="goal-item__icon">✗</span>' + escapeHtml(c) + '</div>';
+    });
   }
   if (ev.reward_hints && ev.reward_hints.length) {
     html += '<div class="goal-section-label">Reward Hints</div>';
-    ev.reward_hints.forEach(h => { html += '<div class="goal-item"><span class="goal-item__icon">▸</span>' + h + '</div>'; });
+    ev.reward_hints.forEach(h => {
+      html += '<div class="goal-item"><span class="goal-item__icon">▸</span>' + escapeHtml(h) + '</div>';
+    });
   }
   el.innerHTML = html;
   log('Goal analyzed: ' + ev.objective, 'ok');
+
+  if (ev.tasks && ev.tasks.length) {
+    renderSubtasks(ev.tasks);
+    log('Task curriculum: ' + ev.tasks.length + ' sub-tasks', 'info');
+  }
+}
+
+function renderSubtasks(tasks) {
+  const el = document.getElementById('subtasks-list');
+  if (!tasks || !tasks.length) {
+    el.innerHTML = '<div class="curriculum-empty">— no sub-tasks —</div>';
+    return;
+  }
+  let html = '';
+  tasks.forEach(t => {
+    const id = t.id;
+    html +=
+      '<div class="task-item" id="task-item-' + escapeHtml(id) + '">' +
+        '<div class="task-item__head">' +
+          '<span class="task-item__num">' + escapeHtml(id) + '</span>' +
+          '<span class="task-item__name">' + escapeHtml(t.name) + '</span>' +
+        '</div>' +
+        '<div class="task-item__desc">' + escapeHtml(t.description) + '</div>' +
+        (t.reward_focus
+          ? '<div class="task-item__focus">focus: ' + escapeHtml(t.reward_focus) + '</div>'
+          : '') +
+      '</div>';
+  });
+  el.innerHTML = html;
+}
+
+function onTaskDecomposition(ev) {
+  if (!ev.tasks || !ev.tasks.length) return;
+  if (document.querySelector('#subtasks-list .task-item')) return;
+  renderSubtasks(ev.tasks);
+  log('Curriculum: ' + ev.tasks.length + ' sub-tasks planned', 'info');
+}
+
+function onTaskStart(ev) {
+  document.querySelectorAll('.task-item').forEach(el => el.classList.remove('task-item--active'));
+  const el = document.getElementById('task-item-' + ev.task.id);
+  if (el) el.classList.add('task-item--active');
+  log('Starting sub-task ' + ev.task.id + ': ' + ev.task.name, 'info');
+}
+
+function onTaskComplete(ev) {
+  const el = document.getElementById('task-item-' + ev.task_id);
+  if (el) { el.classList.remove('task-item--active'); el.classList.add('task-item--done'); }
+  log('Completed sub-task ' + ev.task_id, 'ok');
 }
 
 function onRewardFn(ev) {
@@ -1132,15 +1452,29 @@ function onCheckpoint(ev) {
   document.getElementById('timeline-head').style.left = pct.toFixed(1) + '%';
   document.getElementById('playback-time').textContent = fmtNum(ev.timestep) + ' / 20M';
 
-  // Video/GIF display
+  // Video/GIF display — store and show
+  state.checkpointMedia.push({
+    video: ev.video,
+    type: ev.video_type,
+    timestep: ev.timestep,
+  });
+  updateCheckpointSlider();
   showMedia(ev.video, ev.video_type);
 
-  // Eval table
-  const mean = rewards.reduce((a, b) => a + b, 0) / rewards.length;
-  const std = Math.sqrt(rewards.reduce((s, v) => s + (v - mean) ** 2, 0) / rewards.length);
-  document.getElementById('ev-mean').textContent = mean.toFixed(3);
-  document.getElementById('ev-std').textContent = std.toFixed(3);
-  document.getElementById('ev-minmax').textContent = Math.min(...rewards).toFixed(1) + ' / ' + Math.max(...rewards).toFixed(1);
+  // Eval table (from live reward curve collected in onProgress)
+  const rewards = state.rewardCurve.map(d => d.reward);
+  if (rewards.length) {
+    const mean = rewards.reduce((a, b) => a + b, 0) / rewards.length;
+    const std = Math.sqrt(rewards.reduce((s, v) => s + (v - mean) ** 2, 0) / rewards.length);
+    document.getElementById('ev-mean').textContent = mean.toFixed(3);
+    document.getElementById('ev-std').textContent = std.toFixed(3);
+    document.getElementById('ev-minmax').textContent =
+      Math.min(...rewards).toFixed(1) + ' / ' + Math.max(...rewards).toFixed(1);
+  } else {
+    document.getElementById('ev-mean').textContent = r.toFixed(3);
+    document.getElementById('ev-std').textContent = '—';
+    document.getElementById('ev-minmax').textContent = '—';
+  }
   document.getElementById('ev-rewrites').textContent = String(state.totalRewrites);
 
   // Reward breakdown from behavior
@@ -1192,6 +1526,38 @@ function showMedia(b64, type) {
   }
 }
 
+/* ── CHECKPOINT SCRUBBER ─────────────────────────────────────────── */
+function resetCheckpointSlider() {
+  const slider = document.getElementById('checkpoint-slider');
+  slider.min = 0;
+  slider.max = 0;
+  slider.value = 0;
+  slider.disabled = true;
+  document.getElementById('checkpoint-slider-label').textContent = '— / —';
+}
+
+function updateCheckpointSlider() {
+  const slider = document.getElementById('checkpoint-slider');
+  const n = state.checkpointMedia.length;
+  slider.max = n - 1;
+  slider.value = n - 1;
+  slider.disabled = n < 1;
+  document.getElementById('checkpoint-slider-label').textContent =
+    n + ' / ' + n;
+}
+
+function onCheckpointSliderChange() {
+  const slider = document.getElementById('checkpoint-slider');
+  const idx = parseInt(slider.value, 10);
+  const n = state.checkpointMedia.length;
+  if (idx < 0 || idx >= n) return;
+  const cp = state.checkpointMedia[idx];
+  showMedia(cp.video, cp.type);
+  document.getElementById('checkpoint-slider-label').textContent =
+    (idx + 1) + ' / ' + n +
+    (cp.timestep ? ' — T:' + fmtNum(cp.timestep) : '');
+}
+
 /* ── CRITIC FEED ─────────────────────────────────────────────────── */
 function renderCriticFeed() {
   const el = document.getElementById('critic-feed-scroll');
@@ -1210,8 +1576,8 @@ function renderCriticFeed() {
         '<span class="critic-ts">T:' + fmtNum(c.timestep) + '</span>' +
         '<span class="critic-badge critic-badge--' + badgeClass + '">' + badgeText + '</span>' +
       '</div>' +
-      '<div class="critic-reasoning">' + c.reasoning + '</div>' +
-      (c.suggestion ? '<div class="critic-suggestion">▸ ' + c.suggestion + '</div>' : '');
+      '<div class="critic-reasoning">' + escapeHtml(c.reasoning) + '</div>' +
+      (c.suggestion ? '<div class="critic-suggestion">▸ ' + escapeHtml(c.suggestion) + '</div>' : '');
     el.appendChild(card);
   });
 }
@@ -1240,14 +1606,7 @@ function buildRewardBreakdown(behavior) {
 
 /* ── STATUS & NAV ────────────────────────────────────────────────── */
 function setNavStatus(mode, text) {
-  const sig = document.getElementById('status-signal');
   const label = document.getElementById('status-text');
-  const sigClass =
-    mode === 'training' ? 'status-signal status-signal--running' :
-    mode === 'error' ? 'status-signal status-signal--error' :
-    mode === 'done' ? 'status-signal status-signal--done' :
-    'status-signal status-signal--ready';
-  sig.className = sigClass;
   label.className = 'status-text' + (mode === 'error' ? ' error' : mode === 'done' ? ' done' : '');
   label.textContent = text;
 }
@@ -1375,39 +1734,6 @@ function log(msg, type = 'info') {
 function clearLog() { document.getElementById('log-body').innerHTML = ''; }
 
 /* ── COMMAND INPUT ───────────────────────────────────────────────── */
-const CMD_SUGGESTIONS = [
-  { text: 'get the robot to stand up and maximize head height' },
-  { text: 'train the robot to walk forward' },
-  { text: 'train the robot to balance on one leg' },
-  { text: 'train the robot to walk in a circle' },
-  { text: 'train the robot to jump' },
-  { text: 'maintain balance while resisting pushes' },
-];
-
-function buildSuggestions(filter) {
-  const container = document.getElementById('cmd-suggestions');
-  [...container.querySelectorAll('.cmd-suggestion')].forEach(el => el.remove());
-  const list = filter
-    ? CMD_SUGGESTIONS.filter(s => s.text.toLowerCase().includes(filter.toLowerCase()))
-    : CMD_SUGGESTIONS;
-  list.slice(0, 4).forEach(s => {
-    const row = document.createElement('div');
-    row.className = 'cmd-suggestion';
-    let display = s.text;
-    if (filter) {
-      const idx = display.toLowerCase().indexOf(filter.toLowerCase());
-      if (idx !== -1) display = display.slice(0, idx) + '<em>' + display.slice(idx, idx + filter.length) + '</em>' + display.slice(idx + filter.length);
-    }
-    row.innerHTML = '<span class="sug-arrow">›</span><span class="sug-text">' + display + '</span>';
-    row.addEventListener('click', () => {
-      document.getElementById('cmd-input').value = s.text;
-      document.getElementById('cmd-input').focus();
-      buildSuggestions('');
-    });
-    container.appendChild(row);
-  });
-}
-
 function setInputEnabled(enabled) {
   document.getElementById('cmd-input').disabled = !enabled;
   document.getElementById('cmd-send-btn').disabled = !enabled;
@@ -1420,7 +1746,6 @@ function submitGoal() {
   if (!goal) return;
   if (state.status === 'training') { log('Training in progress — wait or reload', 'warn'); return; }
   ta.value = '';
-  buildSuggestions('');
   setInputEnabled(false);
   connectSSE(goal);
 }
@@ -1450,6 +1775,88 @@ function exportCSV() {
   log('Exported CSV metrics', 'ok');
 }
 
+/* ── NAV ICONS + Profile / Settings sheets ───────────────────────── */
+function setupNavIconButtons() {
+  const profileBtn = document.getElementById('nav-btn-profile');
+  const settingsBtn = document.getElementById('nav-btn-settings');
+  const buttons = [profileBtn, settingsBtn].filter(Boolean);
+  const backdrop = document.getElementById('nav-sheet-backdrop');
+  const sheetProfile = document.getElementById('nav-sheet-profile');
+  const sheetSettings = document.getElementById('nav-sheet-settings');
+  const closeProfile = document.getElementById('nav-sheet-profile-close');
+  const closeSettings = document.getElementById('nav-sheet-settings-close');
+  const profileReaction = document.getElementById('nav-profile-reaction');
+  const settingsReaction = document.getElementById('nav-settings-reaction');
+
+  let openSheet = null;
+
+  function setSelected(btn) {
+    buttons.forEach(b => {
+      const on = btn != null && b === btn;
+      b.classList.toggle('nav-icon-btn--selected', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function stampReaction(el, label) {
+    if (!el) return;
+    const t = new Date().toLocaleTimeString(undefined, { hour12: false });
+    el.innerHTML =
+      '<strong style="color:rgba(255,255,255,0.88)">Opened ' + label + '</strong> — ' + t +
+      '<br><span style="opacity:0.85">Click the same nav icon again to close.</span>';
+  }
+
+  function closeSheets() {
+    openSheet = null;
+    backdrop.classList.remove('is-open');
+    backdrop.setAttribute('aria-hidden', 'true');
+    sheetProfile.classList.remove('is-open');
+    sheetSettings.classList.remove('is-open');
+    sheetProfile.setAttribute('aria-hidden', 'true');
+    sheetSettings.setAttribute('aria-hidden', 'true');
+    setSelected(null);
+  }
+
+  function openSheetKind(kind) {
+    openSheet = kind;
+    backdrop.classList.add('is-open');
+    backdrop.setAttribute('aria-hidden', 'false');
+    sheetProfile.classList.toggle('is-open', kind === 'profile');
+    sheetSettings.classList.toggle('is-open', kind === 'settings');
+    sheetProfile.setAttribute('aria-hidden', kind === 'profile' ? 'false' : 'true');
+    sheetSettings.setAttribute('aria-hidden', kind === 'settings' ? 'false' : 'true');
+    if (kind === 'profile') {
+      stampReaction(profileReaction, 'Profile');
+      setSelected(profileBtn);
+    } else {
+      stampReaction(settingsReaction, 'Settings');
+      setSelected(settingsBtn);
+    }
+  }
+
+  profileBtn.addEventListener('click', () => {
+    openSheet === 'profile' ? closeSheets() : openSheetKind('profile');
+  });
+  settingsBtn.addEventListener('click', () => {
+    openSheet === 'settings' ? closeSheets() : openSheetKind('settings');
+  });
+
+  backdrop.addEventListener('click', closeSheets);
+  closeProfile.addEventListener('click', closeSheets);
+  closeSettings.addEventListener('click', closeSheets);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openSheet) { e.preventDefault(); closeSheets(); }
+  });
+
+  document.querySelectorAll('.nav-sheet__switch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      sw.classList.toggle('is-on');
+      sw.setAttribute('aria-pressed', sw.classList.contains('is-on') ? 'true' : 'false');
+    });
+  });
+}
+
 /* ── UTILS ───────────────────────────────────────────────────────── */
 function fmtNum(n) {
   if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
@@ -1461,12 +1868,12 @@ function fmtNum(n) {
 window.addEventListener('load', () => {
   setupCanvas();
   setupSparklines();
+  setupNavIconButtons();
+  document.getElementById('checkpoint-slider').addEventListener('input', onCheckpointSliderChange);
 
   const ta = document.getElementById('cmd-input');
   const sendBtn = document.getElementById('cmd-send-btn');
-  ta.value = CMD_SUGGESTIONS[0].text;
-  buildSuggestions('');
-  ta.addEventListener('input', () => buildSuggestions(ta.value.trim()));
+  ta.value = '';
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitGoal(); } });
   sendBtn.addEventListener('click', submitGoal);
 
@@ -1474,9 +1881,6 @@ window.addEventListener('load', () => {
   log('Backend at http://localhost:8000', 'info');
   log('Enter a goal to begin autonomous training', 'info');
 
-  const ph = Array.from({ length: 40 }, (_, i) => Math.sin(i / 6) * 0.3 + 0.5);
-  drawSparkline(sparkR, ph);
-  drawSparkline(sparkT, ph.map((v, i) => v - ph[Math.max(0, i - 1)]));
 });
 </script>
 </body>

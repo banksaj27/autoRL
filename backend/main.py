@@ -40,13 +40,21 @@ async def train(goal: str):
         task_timestep_offset = 0   # cumulative steps from completed tasks
 
         try:
-            # ── Step 1: analyse the high-level goal ────────────────────────
+            # ── Step 1–2: analyse goal + curriculum in one SSE event (avoids
+            #    losing the second chunk behind proxies / response buffering).
             spec = await asyncio.to_thread(analyze_goal, goal)
-            yield f"data: {json.dumps({'type': 'goal_spec', **spec.to_dict()})}\n\n"
-
-            # ── Step 2: decompose into ordered sub-tasks ────────────────────
             sub_tasks = await asyncio.to_thread(decompose_goal, goal, spec)
-            yield f"data: {json.dumps({'type': 'task_decomposition', 'tasks': [t.to_dict() for t in sub_tasks]})}\n\n"
+            yield (
+                "data: "
+                + json.dumps(
+                    {
+                        "type": "goal_spec",
+                        **spec.to_dict(),
+                        "tasks": [t.to_dict() for t in sub_tasks],
+                    }
+                )
+                + "\n\n"
+            )
 
             timesteps_per_task = TOTAL_TIMESTEPS // max(len(sub_tasks), 1)
 
@@ -93,19 +101,13 @@ async def train(goal: str):
                             break
 
                         if event["type"] == "progress":
-                            # Offset the timestep so the frontend sees a global
-                            # monotonically increasing counter across all tasks.
                             fwd = dict(event)
                             fwd["timestep"] = event["timestep"] + task_timestep_offset
                             fwd["task_id"] = task.id
                             yield f"data: {json.dumps(fwd)}\n\n"
                             continue
 
-                        if event["type"] == "preview":
-                            fwd = dict(event)
-                            fwd["timestep"] = event["timestep"] + task_timestep_offset
-                            fwd["task_id"] = task.id
-                            yield f"data: {json.dumps(fwd)}\n\n"
+                        if event["type"] != "checkpoint":
                             continue
 
                         # ── checkpoint ─────────────────────────────────────
@@ -192,4 +194,11 @@ async def train(goal: str):
             if current_callback is not None:
                 current_callback.request_stop()
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
