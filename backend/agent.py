@@ -28,8 +28,29 @@ SYSTEM_PROMPT = (
 )
 
 
-def generate_reward_function(spec: GoalSpec, max_retries: int = 3) -> str:
-    messages = [{"role": "user", "content": spec.to_prompt_block()}]
+def generate_reward_function(
+    spec: GoalSpec,
+    prior_failures: list | None = None,
+    max_retries: int = 3,
+) -> str:
+    """Generate a reward function for the given spec.
+
+    Args:
+        spec: Structured goal specification.
+        prior_failures: List of dicts with keys 'code' and 'failure_reason' from
+                        previous attempts that the critic rejected. Claude uses these
+                        to avoid repeating the same mistakes.
+        max_retries: How many syntax-error retries to allow per attempt.
+    """
+    user_content = spec.to_prompt_block()
+    if prior_failures:
+        history_block = "\n\n---\nPREVIOUS REWARD FUNCTIONS THAT FAILED (do not repeat these mistakes):\n"
+        for i, f in enumerate(prior_failures, 1):
+            history_block += f"\nAttempt {i} failure reason: {f.get('failure_reason', '')}\n"
+            history_block += f"Failed code:\n{f.get('code', '')}\n"
+        user_content += history_block
+
+    messages = [{"role": "user", "content": user_content}]
     last_err = None
     for attempt in range(max_retries):
         response = client.messages.create(

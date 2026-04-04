@@ -322,6 +322,13 @@ function startTraining() {
       document.getElementById('startBtn').disabled = false;
       eventSource.close();
     }
+
+    else if (data.type === 'error') {
+      setStatus('Server error', 'error');
+      log('<strong style="color:#fca5a5">Error:</strong> ' + data.message);
+      document.getElementById('startBtn').disabled = false;
+      eventSource.close();
+    }
   };
 
   eventSource.onerror = function() {

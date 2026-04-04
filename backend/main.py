@@ -104,7 +104,10 @@ async def train(goal: str):
                     )
                     event["critic"] = critic_response
 
-                    yield f"data: {json.dumps(event)}\n\n"
+                    # Strip internal fields before sending to frontend —
+                    # critic_frames (8 JPEGs) would bloat the SSE payload for no benefit.
+                    frontend_event = {k: v for k, v in event.items() if k != "critic_frames"}
+                    yield f"data: {json.dumps(frontend_event)}\n\n"
 
                     if critic_response.get("status") in ("intervene", "stuck"):
                         reward_fn_history.append({
@@ -129,7 +132,7 @@ async def train(goal: str):
                         if phase < MAX_PHASES:
                             current_code = await asyncio.to_thread(
                                 generate_reward_function, spec, reward_fn_history
-                            )
+                            )  # reward_fn_history is passed as prior_failures
                             yield f"data: {json.dumps({'type': 'reward_fn', 'code': current_code})}\n\n"
                             restarting = True
 
@@ -147,6 +150,11 @@ async def train(goal: str):
 
         except (GeneratorExit, asyncio.CancelledError):
             pass
+        except Exception as exc:
+            import traceback
+            err_msg = traceback.format_exc()
+            print(f"[event_stream ERROR] {err_msg}")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
         finally:
             if current_callback is not None:
                 current_callback.request_stop()
