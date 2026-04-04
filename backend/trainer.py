@@ -85,6 +85,7 @@ class EpisodeRecordCallback(BaseCallback):
                 "type": "checkpoint",
                 "timestep": int(self.num_timesteps),
                 "video": mp4_b64,
+                "video_type": video_type,
                 "critic_frames": critic_frames,
                 "metrics": {"mean_reward": mean_reward},
                 "behavior": behavior,
@@ -149,9 +150,10 @@ class EpisodeRecordCallback(BaseCallback):
         if not frames:
             frames = [np.zeros((360, 480, 3), dtype=np.uint8)]
 
-        # ── MP4 via imageio-ffmpeg ────────────────────────────────────────────
+        # ── MP4 via imageio-ffmpeg, GIF fallback if ffmpeg not available ────────
         tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
         tmp.close()
+        video_type = "mp4"
         try:
             imageio.mimwrite(
                 tmp.name, frames, fps=30,
@@ -159,7 +161,16 @@ class EpisodeRecordCallback(BaseCallback):
             )
             with open(tmp.name, "rb") as f:
                 mp4_b64 = base64.b64encode(f.read()).decode("utf-8")
-        finally:
+        except Exception:
+            os.unlink(tmp.name)
+            # ffmpeg not available — fall back to GIF
+            video_type = "gif"
+            small = [f[::2, ::2] for f in frames[::2]]
+            buf = io.BytesIO()
+            imageio.mimwrite(buf, small, format="GIF", duration=66, loop=0)
+            buf.seek(0)
+            mp4_b64 = base64.b64encode(buf.read()).decode("utf-8")
+        else:
             os.unlink(tmp.name)
 
         # ── JPEG frames for critic (sampled from raw numpy arrays) ───────────
