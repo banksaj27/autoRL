@@ -53,6 +53,21 @@ class PyBulletWalkerEnv(gym.Env):
                 joints.append(i)
         return joints
 
+    def _disable_default_motors(self):
+        """PyBullet enables a high-force velocity motor on every joint at load time.
+        This acts as a rigid brake and prevents TORQUE_CONTROL from having any effect.
+        Zeroing maxForce on all non-fixed joints removes the brake before we apply torques."""
+        cid = self._physics_client_id
+        for j in range(p.getNumJoints(self._robot_id, physicsClientId=cid)):
+            info = p.getJointInfo(self._robot_id, j, physicsClientId=cid)
+            if info[2] != p.JOINT_FIXED:
+                p.setJointMotorControl2(
+                    self._robot_id, j,
+                    controlMode=p.VELOCITY_CONTROL,
+                    force=0,
+                    physicsClientId=cid,
+                )
+
     def _setup_simulation(self):
         p.resetSimulation(physicsClientId=self._physics_client_id)
         p.setGravity(0, 0, -9.81, physicsClientId=self._physics_client_id)
@@ -67,6 +82,7 @@ class PyBulletWalkerEnv(gym.Env):
             useFixedBase=False,
             physicsClientId=self._physics_client_id,
         )
+        self._disable_default_motors()
 
     def _get_obs(self):
         cid = self._physics_client_id
