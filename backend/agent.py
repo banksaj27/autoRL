@@ -28,20 +28,42 @@ SYSTEM_PROMPT = (
 )
 
 
-def generate_reward_function(spec: GoalSpec) -> str:
-    response = client.messages.create(
-        model="claude-opus-4-5",
-        max_tokens=1024,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": spec.to_prompt_block()}],
-    )
-    code = response.content[0].text.strip()
-    if code.startswith("```"):
-        code = code.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-    return code
+def generate_reward_function(spec: GoalSpec, max_retries: int = 3) -> str:
+    messages = [{"role": "user", "content": spec.to_prompt_block()}]
+    last_err = None
+    for attempt in range(max_retries):
+        response = client.messages.create(
+            model="claude-opus-4-5",
+            max_tokens=2048,
+            system=SYSTEM_PROMPT,
+            messages=messages,
+        )
+        code = response.content[0].text.strip()
+        if code.startswith("```"):
+            code = code.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        try:
+            compile(code, "<reward_fn>", "exec")
+            return code
+        except SyntaxError as e:
+            last_err = e
+            # Feed the error back so Claude can self-correct
+            messages = messages + [
+                {"role": "assistant", "content": code},
+                {
+                    "role": "user",
+                    "content": (
+                        f"That code has a SyntaxError: {e}. "
+                        "Fix it and return ONLY the corrected Python function, "
+                        "no markdown, no backticks."
+                    ),
+                },
+            ]
+    raise ValueError(f"Failed to generate valid reward function after {max_retries} attempts: {last_err}")
 
 
 def parse_reward_function(code: str):
     namespace = {}
-    exec(code, namespace)
+    exec(code, namespace)  # noqa: S102
+    if "custom_reward" not in namespace:
+        raise ValueError("Generated code does not define 'custom_reward'")
     return namespace["custom_reward"]
