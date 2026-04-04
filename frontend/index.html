@@ -153,6 +153,15 @@
           <span class="metric-value" id="mCheckpoints">0</span>
         </div>
       </div>
+      <div style="margin-top:1rem;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem;">
+          <span class="metric-label">Progress (500k steps)</span>
+          <span class="metric-label" id="progressLabel">0%</span>
+        </div>
+        <div style="background:#1a1a2e;border-radius:999px;height:6px;overflow:hidden;">
+          <div id="progressBar" style="height:100%;width:0%;background:#8b5cf6;border-radius:999px;transition:width 0.4s ease;"></div>
+        </div>
+      </div>
       <div class="chart-area" id="chartArea">
         <svg id="chart" viewBox="0 0 400 100"></svg>
       </div>
@@ -236,6 +245,8 @@ function startTraining() {
   document.getElementById('critic').innerHTML = '<span class="critic-text">Waiting for first checkpoint\u2026</span>';
   document.getElementById('goalSpec').innerHTML = '<span class="critic-text">Waiting for goal analysis\u2026</span>';
   document.getElementById('chart').innerHTML = '';
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('progressLabel').textContent = '0%';
 
   eventSource = new EventSource('/train?goal=' + encodeURIComponent(goal));
 
@@ -260,6 +271,15 @@ function startTraining() {
       }
       document.getElementById('goalSpec').innerHTML = html;
       log('Goal analysed: ' + s.objective);
+    }
+
+    else if (data.type === 'progress') {
+      const ts = data.timestep;
+      const total = 500000;
+      const pct = Math.min(100, (ts / total * 100)).toFixed(1);
+      document.getElementById('mTimestep').textContent = ts.toLocaleString();
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('progressLabel').textContent = pct + '%';
     }
 
     else if (data.type === 'reward_fn') {

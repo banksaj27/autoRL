@@ -45,9 +45,18 @@ class EpisodeRecordCallback(BaseCallback):
         self._stop = True
         self.continue_event.set()
 
+    PROGRESS_INTERVAL = 500
+
     def _on_step(self) -> bool:
         if self._stop:
             return False
+
+        # Non-blocking live timestep ticker for the frontend
+        if self.num_timesteps % self.PROGRESS_INTERVAL == 0:
+            asyncio.run_coroutine_threadsafe(
+                self.queue.put({"type": "progress", "timestep": int(self.num_timesteps)}),
+                self.loop,
+            )
 
         infos = self.locals.get("infos", [])
         for info in infos:
@@ -149,10 +158,10 @@ def run_training(norm_env, queue, loop, callback, total_timesteps=500_000):
         "MlpPolicy",
         norm_env,
         verbose=0,
-        n_steps=2048,
-        batch_size=64,
+        n_steps=4096,        # larger rollout → more varied experience per update
+        batch_size=128,
         learning_rate=3e-4,
-        ent_coef=0.01,
+        ent_coef=0.05,       # higher entropy bonus → much more exploration
         clip_range=0.2,
         n_epochs=10,
         gae_lambda=0.95,

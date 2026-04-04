@@ -82,6 +82,10 @@ async def train(goal: str):
                     if event["type"] == "done":
                         break
 
+                    if event["type"] == "progress":
+                        yield f"data: {json.dumps(event)}\n\n"
+                        continue
+
                     checkpoint_entry = {
                         "timestep": event["timestep"],
                         "phase": phase,
