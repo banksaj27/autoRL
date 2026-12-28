@@ -32,7 +32,7 @@ SYSTEM_PROMPT = (
 def evaluate_checkpoint(
     spec: GoalSpec,
     metrics_history: list,
-    critic_frames: Optional[list[str]] = None,
+    critic_frames: Optional[list[dict]] = None,
 ) -> dict:
     goal_context = (
         f"Objective: {spec.objective}\n"
@@ -54,9 +54,9 @@ def evaluate_checkpoint(
         image_blocks = [
             {
                 "type": "image",
-                "source": {"type": "base64", "media_type": "image/jpeg", "data": b64},
+                "source": {"type": "base64", "media_type": "image/jpeg", "data": frame["data"]},
             }
-            for b64 in critic_frames
+            for frame in critic_frames
         ]
         content = image_blocks + [text_block]
     else:
